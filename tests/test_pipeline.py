@@ -90,3 +90,17 @@ def test_no_real_client_by_default(tmp_path, monkeypatch):
     r = Run("A", True, Limits(cents=2000), tmp_path)
     with pytest.raises(ValueError, match="disabled"):
         Astra(r)
+
+
+def test_fix_test_helper_collision_only():
+    from blackbox.build import repair_test_binding
+
+    tests = "def rejected(api, category, **payload):\n    assert category == 'invalid'\n"
+    bundle = Bundle(service="unchanged", tests=tests, mapping={})
+    error = TypeError("TypeError: rejected() got multiple values for argument 'category'")
+    fixed = repair_test_binding(bundle, error)
+    assert fixed.service == bundle.service and fixed.tests == tests.replace(
+        "**payload", "/, **payload"
+    )
+    assert repair_test_binding(fixed, error) is None
+    assert repair_test_binding(bundle, ValueError("other error")) is None

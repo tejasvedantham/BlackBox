@@ -231,18 +231,18 @@ def persist(folder, key, rows):
     return rows
 
 
-def paired(run, path, origin):
+def paired(run, path, origin, followup=False):
     """Hold measurement noise fixed in a paired B/C study. Copy observations only."""
     import re
 
     if run.meta["arm"] != "C" or not re.fullmatch("[0-9a-f]{32}", origin):
-        raise ValueError("Pairing requires arm C and a valid B run")
+        raise ValueError("Pairing requires arm C and a valid source run")
     source = run.path.parent / origin
     meta = json.loads((source / "manifest.json").read_text())
     info = media(path)
     key = info["digest"]
     if (
-        meta["arm"] != "B"
+        meta["arm"] != ("C" if followup else "B")
         or meta["inputs"].get(key) != info
         or bool(meta.get("extended")) != bool(run.meta.get("extended"))
         or any(
@@ -253,10 +253,13 @@ def paired(run, path, origin):
         raise ValueError("Incompatible observation source")
     folder = run.path / key
     folder.mkdir(exist_ok=True)
-    location = folder if run.meta.get("paired_digest") else source / key
+    field = "followup_digest" if followup else "paired_digest"
+    if followup and not any(media(f)["digest"] == key for f in source.glob("source-1.*")):
+        raise ValueError("Expected identical first follow-up")
+    location = folder if run.meta.get(field) else source / key
     data = (location / "events.jsonl").read_bytes()
     fingerprint = digest(data)
-    if run.meta.get("paired_digest", fingerprint) != fingerprint:
+    if run.meta.get(field, fingerprint) != fingerprint:
         raise ValueError("Paired observations changed")
     rows = []
     for line in data.splitlines():
@@ -274,6 +277,6 @@ def paired(run, path, origin):
     save(folder / "screens.json", screens)
     run.meta["inputs"][key] = info
     result = persist(folder, key, rows)
-    run.meta["paired_digest"] = fingerprint
+    run.meta[field] = fingerprint
     run.stage("paired-observations", origin)
     return result

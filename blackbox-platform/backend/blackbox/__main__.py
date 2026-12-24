@@ -14,6 +14,10 @@ p.add_argument("--approve-upload", action="store_true")
 p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
 p.add_argument("--resume")
+p.add_argument(
+    "--followup-from",
+    help="Use observations from an identical first follow-up clip in another C run",
+)
 p.add_argument("--batch")
 p.add_argument(
     "--silent-control", help="Pair only identical, silent event clips with an extended B control"
@@ -47,6 +51,18 @@ run = (
     if args.resume
     else Run(args.arm, args.live, Limits(cents=args.budget_cents))
 )
+if args.followup_from:
+    if not (
+        args.live
+        and args.resume
+        and run.meta.get("extended")
+        and run.meta["arm"] == "C"
+        and run.meta["state"] == "awaiting-evidence"
+        and run.meta["revision"] == 0
+        and len(args.video) == 1
+    ):
+        p.error("Pair only the first follow-up of a waiting extended C run")
+    run.meta["followup_from"] = args.followup_from
 if args.silent_control:
     if not (
         args.live

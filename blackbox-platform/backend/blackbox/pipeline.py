@@ -93,6 +93,10 @@ def pipeline(run, paths, finish=False):
                 from .evidence import paired
 
                 rows.extend(paired(run, path, run.meta["paired_from"]))
+            elif i == 1 and path and run.meta.get("followup_from"):
+                from .evidence import paired
+
+                rows.extend(paired(run, path, run.meta["followup_from"], followup=True))
             elif path:
                 rows.extend(ask.extract(path) if local else extract(run, path, ask))
             elif not live and not local and arm != "A":
