@@ -42,8 +42,9 @@ class Astra:
         if cache.exists():
             return schema.model_validate_json(cache.read_text())
         # Reserve long-context input at full model capacity plus bounded output.
-        max_out = 24000
-        reservation = math.ceil((1050000 * 16 + max_out * 60) / 10000)
+        max_out = 9000 if path else 24000
+        input_bound = 1050000 if path else len((instructions + prompt).encode()) + 4096
+        reservation = math.ceil((input_bound * 16 + max_out * 60) / 10000)
         if run.meta.get("remote_file"):
             raise RuntimeError("Remote cleanup pending before another request")
         run.reserve(reservation)
@@ -58,7 +59,7 @@ class Astra:
         timeout = min(600, run.limits.seconds - run.elapsed())
         if timeout <= 0:
             raise TimeoutError("Request deadline")
-        parts = [dict(type="input_text", text=prompt)]
+        parts = [dict(type="input_text", text=prompt + "\nReturn JSON only.")]
         tools = []
         upload = None
         try:
@@ -86,7 +87,8 @@ class Astra:
                 raise ValueError("No usage data. Reservation retained.")
             inp, out = usage.input_tokens, usage.output_tokens
             # Conservative estimate, no cached-input discounts.
-            amount = math.ceil((inp * 16 + out * 60) / 10000)
+            price_in, price_out = (8, 40) if inp <= 272000 else (16, 60)
+            amount = math.ceil((inp * price_in + out * price_out) / 10000)
             run.meta.setdefault("usage", []).append(
                 dict(input=inp, output=out, estimated_cents=amount)
             )

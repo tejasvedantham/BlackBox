@@ -36,6 +36,7 @@ def test_sdk_contract(tmp_path, monkeypatch):
                 },
             )
         body = json.loads(req.content)
+        assert "JSON" in body["input"][0]["content"][-1]["text"]
         assert body["tools"] == [{"type": "video_read", "execution": "server"}]
         assert body["store"] is False
         assert body["input"][0]["content"][0] == {
