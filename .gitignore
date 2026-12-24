@@ -13,3 +13,7 @@ reconstruction-workspace/
 *.sqlite
 *.sqlite3
 *.db
+
+.tools/
+.ruff_cache/
+.angular-cache/

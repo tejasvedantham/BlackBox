@@ -1,0 +1,128 @@
+"""Host-only experiment registry. Only BRIEF and CONTRACT are public inputs."""
+
+import hashlib, json, os, shutil, sqlite3, subprocess, time, uuid
+from pathlib import Path
+from importlib.metadata import version
+from pydantic import BaseModel, Field
+
+ROOT = Path(__file__).resolve().parents[3]
+WORK = ROOT / "reconstruction-workspace"
+MODEL = "gpt-6.3-astra"
+BRIEF = "Reconstruct a wholesale order service with customer tiers, inventory, discounts, taxes and order lifecycle from supplied observations. Label all assumptions."
+CONTRACT = """Use integer cents for money. Input operations:
+customer(id,name,tier), product(id,name,category,price,stock), snapshot(),
+quote(customer,lines), submit(customer,lines), cancel(id).
+IDs are strings. lines maps product IDs to integer quantities. Tiers Standard, Silver, Gold.
+customer and product create/update and return the object. Product stock is on hand,
+available is sellable. Quotes return subtotal,discount,tax,total. Orders add id,customer,
+lines,status. snapshot returns customers,products,orders arrays sorted by ID.
+Failures return error with a semantic category. No mutation on rejection."""
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def save(path, data):
+    temp = path.with_suffix(".partial")
+    temp.write_text(json.dumps(data, indent=2, sort_keys=True))
+    temp.replace(path)
+
+
+class Limits(BaseModel):
+    seconds: int = Field(default=1800, gt=0)
+    calls: int = Field(default=20, gt=0)
+    retries: int = Field(default=2, ge=0)
+    cents: int = Field(default=0, ge=0)
+
+
+def doctor():
+    results = {
+        "free_gib": shutil.disk_usage(ROOT).free // 2**30,
+        "api_key": bool(os.getenv("OPENAI_API_KEY")),
+    }
+    for name, args in dict(
+        python=["--version"],
+        node=["-v"],
+        ffmpeg=["-version"],
+        ffprobe=["-version"],
+        docker=["info", "--format", "{{.ServerVersion}}"],
+    ).items():
+        try:
+            results[name] = (
+                subprocess.check_output([name, *args], stderr=subprocess.DEVNULL, timeout=10)
+                .decode()
+                .splitlines()[0]
+            )
+        except (OSError, subprocess.SubprocessError):
+            results[name] = "unavailable"
+    return results
+
+
+class Run:
+    def __init__(self, arm, live=False, limits=None, root=WORK, attempt=1):
+        if arm not in ("A", "B", "C"):
+            raise ValueError("Unknown arm")
+        self.limits = limits or Limits()
+        if live and not os.getenv("OPENAI_API_KEY"):
+            raise ValueError("Missing OPENAI_API_KEY in runtime environment")
+        if live and not self.limits.cents:
+            raise ValueError("Live runs require a positive budget")
+        self.id = uuid.uuid4().hex
+        self.path = root / self.id
+        self.path.mkdir(parents=True, mode=0o700)
+        self.meta = dict(
+            id=self.id,
+            arm=arm,
+            provider="live" if live else "fixture",
+            model=MODEL,
+            prompt_version="1",
+            attempt=attempt,
+            started=time.time(),
+            limits=self.limits.model_dump(),
+            calls=0,
+            spent=0,
+            reserved=0,
+            inputs={"brief": digest((BRIEF + CONTRACT).encode())},
+            versions={p: version(p) for p in ["openai", "fastapi", "pydantic"]},
+            lock=digest((ROOT / "uv.lock").read_bytes()),
+        )
+        self.stage("created")
+
+    def stage(self, state, detail=""):
+        self.meta.update(state=state, updated=time.time())
+        save(self.path / "manifest.json", self.meta)
+        with sqlite3.connect(self.path.parent / "registry.sqlite") as db:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,t REAL,state TEXT,detail TEXT)"
+            )
+            db.execute(
+                "INSERT INTO events(run,t,state,detail) VALUES(?,?,?,?)",
+                (self.id, time.time(), state, detail),
+            )
+
+    def check(self):
+        if (self.path / "cancel").exists():
+            raise InterruptedError("Run cancelled")
+        if time.time() - self.meta["started"] >= self.limits.seconds:
+            raise TimeoutError("Time limit reached")
+
+    def reserve(self, cents):
+        self.check()
+        m = self.meta
+        if (
+            cents <= 0
+            or m["calls"] >= self.limits.calls
+            or m["spent"] + m["reserved"] + cents > self.limits.cents
+        ):
+            raise ValueError("Call or budget limit reached")
+        m["calls"] += 1
+        m["reserved"] += cents
+        self.stage("reserved")
+
+    def settle(self, amount, reservation):
+        if not 0 <= amount <= reservation <= self.meta["reserved"]:
+            raise ValueError("Invalid settlement")
+        self.meta["spent"] += amount
+        self.meta["reserved"] -= reservation
+        self.stage("settled")

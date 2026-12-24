@@ -1,0 +1,1 @@
+{"name":"blackbox","private":true,"scripts":{"build":"node infrastructure/build.mjs"},"dependencies":{"@angular/compiler":"22.3.4","@angular/core":"22.3.4","@angular/platform-browser":"22.3.4","@ffmpeg-installer/ffmpeg":"1.1.0","@ffprobe-installer/ffprobe":"2.1.2","esbuild":"0.28.2","rxjs":"7.8.2","typescript":"6.0.3"}}
