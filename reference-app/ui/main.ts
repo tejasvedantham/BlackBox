@@ -12,6 +12,20 @@ import { bootstrapApplication } from "@angular/platform-browser";
     </header>
     <main>
       <nav>
+        @if (extended()) {
+          <label
+            >Act as<select
+              aria-label="Role"
+              #role
+              (change)="actor = role.value; message.set('')"
+            >
+              <option>sales</option>
+              <option>manager</option>
+              <option>finance</option>
+            </select></label
+          >
+        }
+
         @for (tab of tabs; track tab) {
           <button [class.current]="view() === tab" (click)="open(tab)">
             {{ tab }}
@@ -74,6 +88,96 @@ import { bootstrapApplication } from "@angular/platform-browser";
               }
             </tbody>
           </table>
+        } @else if (extended() && extra.includes(view())) {
+          @if (view() === "Reports") {
+            <div class="stats">
+              @for (k of reportKeys; track k) {
+                <article>
+                  {{ k
+                  }}<b>{{
+                    k === "pending" ? report()[k] : money(report()[k])
+                  }}</b>
+                </article>
+              }
+            </div>
+          } @else if (view() === "Payments") {
+            <table>
+              <thead>
+                <tr>
+                  <th>Receipt</th>
+                  <th>Invoice</th>
+                  <th>Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of data().payments; track p.id) {
+                  <tr>
+                    <td>{{ p.id }}</td>
+                    <td>{{ p.invoice }}</td>
+                    <td>{{ money(p.amount) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else if (
+            ["Invoices", "Open invoices", "Paid invoices"].includes(view())
+          ) {
+            @for (i of invoices(); track i.id) {
+              <article>
+                <h2>{{ i.id }} · {{ i.status }}</h2>
+                <p>
+                  Order {{ i.order }} · {{ money(i.total) }} · Balance
+                  {{ money(i.balance) }}
+                </p>
+                @if (i.balance) {
+                  <input
+                    [attr.aria-label]="'Payment ' + i.id"
+                    type="number"
+                    step=".01"
+                    #amt
+                  /><button (click)="action('pay', i.id, amt.valueAsNumber)">
+                    Pay {{ i.id }}
+                  </button>
+                }
+              </article>
+            } @empty {
+              <article>No invoices here.</article>
+            }
+          } @else if (view() === "Reservations") {
+            @for (p of data().products; track p.id) {
+              <article class="line">
+                {{ p.name }}<b>{{ p.stock - p.available }} reserved</b>
+              </article>
+            }
+          } @else {
+            @for (o of filtered(); track o.id) {
+              <article>
+                <h2>{{ o.id }} · {{ o.status }}</h2>
+                <p>
+                  {{ name(o.customer) }} · {{ money(o.total) }} · {{ o.owner }}
+                </p>
+                @if (o.status === "Pending") {
+                  <button (click)="action('approve', o.id)">
+                    Approve {{ o.id }}</button
+                  ><button (click)="action('reject', o.id)">
+                    Reject {{ o.id }}
+                  </button>
+                }
+                @if (o.status === "Confirmed") {
+                  <button (click)="action('invoice', o.id)">
+                    Invoice {{ o.id }}
+                  </button>
+                }
+                @for (k of keys(o.lines); track k) {
+                  <div class="line">
+                    {{ k }}<b>{{ o.lines[k] }} units</b>
+                  </div>
+                }
+              </article>
+            } @empty {
+              <article>No matching orders.</article>
+            }
+          }
         } @else if (view() === "New order") {
           <div class="split">
             <article>
@@ -186,7 +290,48 @@ import { bootstrapApplication } from "@angular/platform-browser";
 })
 class App {
   candidate = location.port === "4400";
-  tabs = ["Orders", "Customers", "Inventory"];
+  extended = signal(false);
+  actor = "sales";
+  report = signal<any>({});
+  reportKeys = ["confirmed", "pending", "invoiced", "outstanding", "paid"];
+  keys = Object.keys;
+  extra = [
+    "Pending",
+    "Confirmed",
+    "Rejected",
+    "Cancelled",
+    "Invoiced",
+    "Invoices",
+    "Open invoices",
+    "Paid invoices",
+    "Payments",
+    "Reservations",
+    "Reports",
+  ];
+  get tabs() {
+    return [
+      "Orders",
+      "Customers",
+      "Inventory",
+      ...(this.extended() ? this.extra : []),
+    ];
+  }
+  invoices = () =>
+    this.data().invoices.filter(
+      (i: any) =>
+        this.view() === "Invoices" ||
+        (this.view() === "Paid invoices") === (i.balance === 0),
+    );
+  filtered = () =>
+    this.data().orders.filter((o: any) => o.status === this.view());
+  async action(op: string, id: string, amount?: number) {
+    const result = await this.call(op, {
+      id,
+      ...(amount === undefined ? {} : { amount: Math.round(amount * 100) }),
+    });
+    if (!result.error) await this.load();
+    this.message.set(result.error || op + " saved · " + result.id);
+  }
   view = signal("Orders");
   data = signal<any>({ customers: [], orders: [], products: [] });
   message = signal("");
@@ -208,7 +353,8 @@ class App {
         });
   sales = () =>
     this.data().orders.reduce(
-      (a: number, o: any) => a + (o.status === "Confirmed" ? o.total : 0),
+      (a: number, o: any) =>
+        a + (["Confirmed", "Invoiced"].includes(o.status) ? o.total : 0),
       0,
     );
   available = () =>
@@ -233,7 +379,9 @@ class App {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(d),
+          body: JSON.stringify(
+            this.extended() ? { ...d, actor: this.actor } : d,
+          ),
         },
       );
       return res.ok ? await res.json() : { error: "Service error" };
@@ -244,7 +392,11 @@ class App {
   async load() {
     const r = await this.call("snapshot");
     if (r.error) this.message.set(r.error);
-    else this.data.set(r);
+    else {
+      this.extended.set(Array.isArray(r.invoices));
+      this.data.set(r);
+      if (this.extended()) this.report.set(await this.call("report"));
+    }
   }
   open(tab: string) {
     this.seq++;
@@ -298,7 +450,10 @@ class App {
     if (r.error) return this.message.set(r.error);
     await this.load();
     this.open("Orders");
-    this.message.set("Order confirmed · " + r.id);
+    this.message.set(
+      (r.status === "Pending" ? "Review requested · " : "Order confirmed · ") +
+        r.id,
+    );
   }
   async cancel(id: string) {
     const r = await this.call("cancel", { id });

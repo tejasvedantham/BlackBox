@@ -61,7 +61,7 @@ def compare(uid, headed=False):
                 page.get_by_role("button", name="Cancel", exact=False).first.click()
                 expect(page.get_by_role("status")).to_contain_text("Order cancelled")
             click("Inventory")
-            expect(page.get_by_role("columnheader",name="Available")).to_be_visible()
+            expect(page.get_by_role("columnheader", name="Available")).to_be_visible()
             return page.locator("tbody").inner_text()
 
         results = []

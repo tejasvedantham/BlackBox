@@ -16,7 +16,7 @@ def stop(proc):
 
 
 @contextlib.contextmanager
-def launch(uid=None, database=None):
+def launch(uid=None, database=None, extended=False):
     commands = {4300: ["uvicorn", "blackbox.workspace:create_app", "--factory", "--port", "4300"]}
     if database:
         commands.update(
@@ -59,6 +59,7 @@ def launch(uid=None, database=None):
                 env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
             if port == 8010:
                 env["MERIDIAN_DB"] = str(database)
+                env["MERIDIAN_EXTENDED"] = "1" if extended else "0"
             if port == 8400:
                 env["BLACKBOX_EXPORT"] = uid
             proc = procs[port] = subprocess.Popen(
@@ -85,6 +86,7 @@ def launch(uid=None, database=None):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--candidate")
+    p.add_argument("--extended", action="store_true")
     p.add_argument(
         "--fresh",
         action="store_true",
@@ -92,10 +94,14 @@ def main():
     )
     args = p.parse_args()
     subprocess.run([str(ROOT / "bb"), "npm", "run", "build"], check=True)
-    db = WORK / ("demo-" + str(time.time_ns()) + ".sqlite" if args.fresh else "demo.sqlite")
+    db = WORK / (
+        "demo-" + str(time.time_ns()) + ".sqlite"
+        if args.fresh
+        else ("extended.sqlite" if args.extended else "demo.sqlite")
+    )
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
-        with launch(args.candidate, db) as procs:
+        with launch(args.candidate, db, args.extended) as procs:
             while all(x.poll() is None for x in procs.values()):
                 time.sleep(0.5)
             raise RuntimeError("A project process exited")
