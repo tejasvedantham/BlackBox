@@ -3,10 +3,13 @@
 import argparse
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 from blackbox.build import frozen
+from blackbox.evidence import clip, media, windows
 from blackbox.protocol import WORK
+from blackbox.sampling import sample
 
 from infrastructure.narrate import video_digest
 
@@ -27,6 +30,37 @@ def has_audio(path):
         ]
     )
     return bool(streams.strip())
+
+
+def preflight(silent, narrated):
+    """Compare the actual sampled inputs before spending any inference credit."""
+    duration = media(silent)["duration"]
+    if duration != media(narrated)["duration"] or video_digest(silent) != video_digest(narrated):
+        raise ValueError("Visual streams differ")
+    if has_audio(silent) or not has_audio(narrated):
+        raise ValueError("Expected silent then narrated input")
+    checks = []
+    for start, end in [(0, duration), *windows(duration)]:
+        with tempfile.TemporaryDirectory(dir=silent.parent) as folder:
+            visual = []
+            for index, path in enumerate([silent, narrated]):
+                if start or end != duration:
+                    part = Path(folder) / f"clip-{index}.mp4"
+                    clip(path, start, end, part)
+                    path = part
+                parts, _ = sample(path, media(path)["duration"])
+                sound = [p for p in parts if p["type"] == "input_audio"]
+                if len(sound) != index or any(not p["audio_url"].split(",", 1)[1] for p in sound):
+                    raise ValueError("Missing or unexpected sampled audio")
+                visual.append([p for p in parts if p["type"] != "input_audio"])
+            if visual[0] != visual[1]:
+                raise ValueError(f"Different frames or timestamps in {start}..{end} ms")
+            checks.append(
+                dict(
+                    start=start, end=end, frames=sum(p["type"] == "input_image" for p in visual[0])
+                )
+            )
+    return checks
 
 
 def compare(silent, narrated, root=WORK):
@@ -66,5 +100,10 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("silent", type=Path)
     p.add_argument("narrated", type=Path)
+    p.add_argument(
+        "--preflight",
+        action="store_true",
+        help="Check two local video inputs instead of scored reports",
+    )
     a = p.parse_args()
-    print(json.dumps(compare(a.silent, a.narrated), indent=2))
+    print(json.dumps((preflight if a.preflight else compare)(a.silent, a.narrated), indent=2))

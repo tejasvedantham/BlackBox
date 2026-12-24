@@ -97,3 +97,11 @@ For a paired comparison add `--paired-from B_RUN_ID` when starting C with the sa
 Use `./bb python infrastructure/compare.py --reference-only` to rehearse the 14 visible steps against a fresh extended Meridian database. This runs no inference and produces no candidate score. For a frozen extended candidate, replace `--reference-only` with its run ID. The script reads the protocol from the frozen run, opens each desk in a separate browser context, uses each desk's own identifiers and stops at the first mismatch. Add `--headed` to watch.
 
 After the pilot order, cancellation and price checks, a sales user submits four displays for review. Check that four are reserved, sales cannot approve, a manager can approve and finance can issue an invoice. The script pays $300, settles the displayed balance, verifies report values, then submits a second order for rejection and compares released stock. These are demonstration actions, separate from the sealed scenarios.
+
+Before sending either extended recording, verify the exact sampled frames and timestamps locally.
+
+```sh
+./bb python -m evaluation.narration --preflight recordings/extended.mp4 recordings/narrated.mp4
+```
+
+This checks the full screen inventory pass and every scheduled event clip. It requires a matching video stream and timeline, and checks that only the narrated side contains audio input. It does not measure narration quality or run inference. Optional focused rechecks depend on what the model returns.

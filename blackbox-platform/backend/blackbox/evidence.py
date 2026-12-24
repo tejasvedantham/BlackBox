@@ -116,6 +116,14 @@ def clip(path, start, end, out):
     )
 
 
+def windows(duration):
+    """One-second overlap preserves transitions near two-minute clip boundaries."""
+    for start in range(0, duration, 119000):
+        yield start, min(start + 120000, duration)
+        if start + 120000 >= duration:
+            break
+
+
 def extract(run, path, ask):
     src = media(path)
     duration = src["duration"]
@@ -198,10 +206,8 @@ No hypotheses or explanations."""
                     rows.remove(duplicate)
                 rows.append(row)
 
-    for start in range(0, duration, 119000):
-        scan(start, min(start + 120000, duration))
-        if start + 120000 >= duration:
-            break
+    for start, end in windows(duration):
+        scan(start, end)
     return persist(folder, key, rows)
 
 
