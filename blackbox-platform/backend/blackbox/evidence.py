@@ -170,7 +170,12 @@ displayed messages and state verbatim. For inventory include available-0, availa
 in displayed row order as integer counts. Omit unreadable values and name them in unreadable.
 No hypotheses or explanations."""
             )
-            batch = ask(Events, prompt, part)
+            if run.meta.get("silent_control") and start and not focus:
+                from .matched import shared_events
+
+                batch = shared_events(run, ask, part, start, end, prompt)
+            else:
+                batch = ask(Events, prompt, part)
             for e in batch.events:
                 if e.end_ms > end - start:
                     raise ValueError("Evidence outside clip")

@@ -15,6 +15,9 @@ p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
 p.add_argument("--resume")
 p.add_argument("--batch")
+p.add_argument(
+    "--silent-control", help="Pair only identical, silent event clips with an extended B control"
+)
 p.add_argument("--paired-from", help="Hold initial observations fixed using the specified B run")
 p.add_argument(
     "--sampled",
@@ -44,6 +47,18 @@ run = (
     if args.resume
     else Run(args.arm, args.live, Limits(cents=args.budget_cents))
 )
+if args.silent_control:
+    if not (
+        args.live
+        and args.extended
+        and args.sampled
+        and args.arm == "B"
+        and args.command == "run"
+        and not args.resume
+    ):
+        p.error("Use a new sampled extended B run for narration")
+    run.meta.update(silent_control=args.silent_control)
+    run.stage("silent-control-selected")
 if args.paired_from:
     if not args.live or args.command != "run" or args.arm != "C" or args.resume:
         p.error("Pair only a new live C run")
