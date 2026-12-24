@@ -12,9 +12,8 @@ from infrastructure.replay import verify
 EXPECTED = "3a6665c2271cf947f562cc61c62c58d900019cfca72d095bf6b71c5b533f6c64"
 
 
-def restore(root=WORK):
-    path = ROOT / "examples/pilot-replay.zip"
-    if digest(path.read_bytes()) != EXPECTED:
+def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTED):
+    if digest(path.read_bytes()) != expected:
         raise ValueError("Unexpected example checksum")
     verify(path)
     target = root / "private" / "exports"
@@ -47,6 +46,11 @@ def restore(root=WORK):
                 if not name.startswith(arm + "/"):
                     continue
                 if name.endswith(".jsonl"):
+                    clip = Path(name).stem
+                    if len(clip) != 64 or any(c not in "0123456789abcdef" for c in clip):
+                        raise ValueError("Invalid clip digest")
+                    (folder / clip).mkdir()
+                    (folder / clip / "events.jsonl").write_bytes(replay.read(name))
                     events.extend(json.loads(line) for line in replay.read(name).splitlines())
                 elif name.endswith(".json"):
                     save(folder / Path(name).name, json.loads(replay.read(name)))

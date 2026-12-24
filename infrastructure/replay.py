@@ -10,14 +10,16 @@ from blackbox.protocol import WORK, digest
 from blackbox.sandbox import Sandbox
 
 
-def export(ids, target):
+def export(ids, target, synthetic_live=False):
     report = json.loads((WORK / "private" / ("score-" + "-".join(ids) + ".json")).read_text())
+    if report["provider"] == "live" and not synthetic_live:
+        raise ValueError("Confirm all recordings and observations are synthetic")
     summaries = {}
     with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as out:
         for arm, uid in zip("ABC", ids, strict=True):
             files, m = frozen(WORK, uid)
-            if arm != m["arm"] or m["provider"] not in ("fixture", "local"):
-                raise ValueError("Only synthetic offline runs can be packaged")
+            if arm != m["arm"] or m["provider"] != report["provider"] or m.get("extended"):
+                raise ValueError("Expected matching synthetic pilot runs")
             src = WORK / uid
             section = report["arms"][arm]
             summaries[arm] = {
@@ -60,7 +62,8 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("file", type=Path)
     p.add_argument("--export", nargs=3)
+    p.add_argument("--synthetic-live", action="store_true")
     args = p.parse_args()
     if args.export:
-        print(export(args.export, args.file))
+        print(export(args.export, args.file, args.synthetic_live))
     verify(args.file)

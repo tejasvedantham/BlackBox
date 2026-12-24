@@ -37,8 +37,8 @@ def test_no_evidence_cannot_be_supported(tmp_path):
             )
         ],
     )
-    with pytest.raises(ValueError, match="Unsupported claim"):
-        infer(r, [], lambda *_: fake, 0)
+    rule = infer(r, [], lambda *_: fake, 0).rules[0]
+    assert rule.status == "unknown" and rule.assumption == "default"
 
 
 def test_upload_failure_has_cleanup(tmp_path, monkeypatch):

@@ -53,8 +53,9 @@ def audit():
         with zipfile.ZipFile(WORK / "private" / "exports" / (m["id"] + ".zip")) as z:
             inspect_archive(z, secret)
         count += 1
-    with zipfile.ZipFile(ROOT / "examples" / "pilot-replay.zip") as z:
-        inspect_archive(z, secret)
+    for archive in (ROOT / "examples").glob("*.zip"):
+        with zipfile.ZipFile(archive) as z:
+            inspect_archive(z, secret)
     print(count, "frozen exports, packaged replay and tracked paths verified")
 
 
