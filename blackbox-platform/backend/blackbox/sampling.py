@@ -10,7 +10,9 @@ from pathlib import Path
 def sample(path, duration):
     if not 0 < duration <= 1200000:
         raise ValueError("Sampled clips must be at most 20 minutes")
-    step = max(500 if duration < 20000 else 2000, math.ceil(duration / 64))
+    step = max(
+        500 if duration < 20000 else 2000 if duration < 60000 else 5000, math.ceil(duration / 64)
+    )
     source = ["ffmpeg", "-v", "error", "-protocol_whitelist", "file", "-i", str(path.resolve())]
     parts = [
         dict(
