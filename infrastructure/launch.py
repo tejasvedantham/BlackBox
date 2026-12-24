@@ -1,8 +1,16 @@
 """One foreground owner. Ctrl-C shuts down only the processes started here."""
 
-import argparse, contextlib, os, signal, socket, subprocess, sys, time
-from blackbox.protocol import ROOT, WORK
+import argparse
+import contextlib
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+
 from blackbox.build import frozen
+from blackbox.protocol import ROOT, WORK
 
 
 def stop(proc):

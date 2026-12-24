@@ -1,7 +1,11 @@
 """Runs entirely inside a disposable networkless container. Read one request at a time."""
 
-import sys, json, os, subprocess
+import json
+import os
+import subprocess
+import sys
 from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 files = json.loads(sys.stdin.readline())

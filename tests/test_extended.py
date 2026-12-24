@@ -1,6 +1,8 @@
 import json
+
 from meridian import Store
-from evaluation.pilot import person, item, order
+
+from evaluation.pilot import item, order, person
 from evaluation.seal import seal
 
 

@@ -1,6 +1,8 @@
 """Mux an operator-supplied local audio track while preserving every video frame."""
 
-import argparse, subprocess, hashlib
+import argparse
+import hashlib
+import subprocess
 from pathlib import Path
 
 

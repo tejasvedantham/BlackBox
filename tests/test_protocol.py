@@ -1,5 +1,5 @@
 import pytest
-from blackbox.protocol import Run, Limits
+from blackbox.protocol import Limits, Run
 
 
 @pytest.mark.parametrize("arm", "ABC")
@@ -26,8 +26,9 @@ def test_live(tmp_path, monkeypatch):
 
 
 def test_env_local(tmp_path, monkeypatch):
-    from blackbox.credentials import key
     import os
+
+    from blackbox.credentials import key
 
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
     env = tmp_path / ".env.local"

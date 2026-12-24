@@ -1,8 +1,10 @@
+import json
+import subprocess
 from types import SimpleNamespace as NS
-import subprocess, json
+
 import pytest
-from blackbox.protocol import Run, Limits
 from blackbox.evidence import Event, Events, Screens, extract, media
+from blackbox.protocol import Limits, Run
 from blackbox.provider import Astra
 
 

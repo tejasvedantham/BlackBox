@@ -1,6 +1,12 @@
 """Transmit plain file contents only. Never import or mount candidate code on the host."""
 
-import json, os, selectors, subprocess, time, uuid
+import json
+import os
+import selectors
+import subprocess
+import time
+import uuid
+
 from .protocol import ROOT
 
 IMAGE = "blackbox-runtime:1"

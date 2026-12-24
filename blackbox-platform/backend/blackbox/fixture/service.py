@@ -1,11 +1,12 @@
 """Offline plumbing fixture only. It deliberately has incomplete pricing."""
 
 import os
+
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from fastapi import FastAPI
 from pydantic import RootModel
-from sqlalchemy import create_engine, Column, String, JSON, select, inspect
+from sqlalchemy import JSON, Column, String, create_engine, inspect, select
 from sqlalchemy.orm import DeclarativeBase, Session
 
 

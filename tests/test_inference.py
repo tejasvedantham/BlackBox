@@ -1,6 +1,6 @@
 import pytest
+from blackbox.inference import Question, Rule, Spec, compare, infer
 from blackbox.protocol import Run
-from blackbox.inference import infer, Spec, Rule, Question, compare
 
 
 def test_ambiguity(tmp_path):

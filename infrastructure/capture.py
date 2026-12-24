@@ -1,9 +1,17 @@
 """Record only the synthetic browser viewport. Keep assertions outside the generator."""
 
-import argparse, subprocess, sys, time, tempfile, os, contextlib, socket
+import argparse
+import contextlib
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
-from blackbox.protocol import ROOT, save, WORK
+
+from blackbox.protocol import ROOT, WORK, save
+from playwright.sync_api import expect, sync_playwright
 
 
 @contextlib.contextmanager

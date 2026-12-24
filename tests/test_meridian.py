@@ -1,7 +1,9 @@
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+
 from meridian import Store
-from evaluation.pilot import cases, person, item, order
+
+from evaluation.pilot import cases, item, order, person
 from evaluation.seal import reference, seal
 
 

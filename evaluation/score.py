@@ -1,11 +1,14 @@
 """Host-side scoring. Send only the next public action to a fresh service per case."""
 
-import argparse, json, subprocess
+import argparse
+import json
+import subprocess
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from blackbox.protocol import WORK, save, digest
+
 from blackbox.build import frozen
-from blackbox.sandbox import Sandbox, IMAGE
+from blackbox.protocol import WORK, digest, save
+from blackbox.sandbox import IMAGE, Sandbox
 
 EXTENDED_DIGEST = "b4f3fb746b3068bd8115faf8426977869a764ced445ed6e3afcfdbfba51d4cc0"
 PILOT_DIGEST = "81d895981cf2297c0c39f1265df37b84c2e131a0e8a1e8177ee14dc999003dbf"
@@ -36,6 +39,14 @@ def evaluate(ids, root=WORK):
     if digest(path.read_bytes()) != (EXTENDED_DIGEST if extended else PILOT_DIGEST):
         raise ValueError("Wrong pilot seal")
     suite = json.loads(path.read_text())
+    manifests = [m for _, m in arms]
+    briefs = {m["inputs"]["brief"] for m in manifests}
+    if len(briefs) != 1:
+        raise ValueError("Mismatched briefs")
+    if manifests[0]["provider"] != "fixture":
+        a, b, c = [set(m["inputs"]) - {"brief"} for m in manifests]
+        if a or len(b) != 1 or not b <= c or len(c) > 4:
+            raise ValueError("Incompatible recording sets")
     if [m["arm"] for _, m in arms] != list("ABC"):
         raise ValueError("Require frozen A, B and C in order")
     if (
@@ -57,7 +68,8 @@ def evaluate(ids, root=WORK):
         with ThreadPoolExecutor(3) as pool:
             results = list(
                 pool.map(
-                    lambda c: evaluate_one(files, c, suite["expected"][c["id"]]), suite["cases"]
+                    lambda c, files=files: evaluate_one(files, c, suite["expected"][c["id"]]),
+                    suite["cases"],
                 )
             )
         failures = {c["id"]: res for c, res in zip(suite["cases"], results) if res}
@@ -67,11 +79,27 @@ def evaluate(ids, root=WORK):
             totals = Counter(c[field] for c in suite["cases"])
             scores = Counter(c[field] for c in suite["cases"] if c["id"] in passes)
             summary[field] = {k: [scores[k], v] for k, v in totals.items()}
+        if any("error" in result for result in failures.values()):
+            subprocess.run(["docker", "info"], stdout=subprocess.DEVNULL, check=True)
         spec = json.loads((root / meta["id"] / f"spec-{meta['revision']}.json").read_text())
         summary.update(
             id=meta["id"],
             passed=len(passes),
             first_divergences=failures,
+            contract_failures=[
+                k for k, v in failures.items() if v.get("actual") == {"error": "unsupported"}
+            ],
+            contradicted=[r["id"] for r in spec["rules"] if r["status"] == "contradicted"],
+            failed_rules=sorted({v["rule"] for v in failures.values()}),
+            evidence_minutes=round(
+                sum(
+                    x["duration"]
+                    for x in meta["inputs"].values()
+                    if isinstance(x, dict) and "duration" in x
+                )
+                / 60000,
+                2,
+            ),
             unknown=[r["id"] for r in spec["rules"] if r["status"] == "unknown"],
             estimated_cents=meta["spent"],
             elapsed=meta["elapsed_seconds"],
@@ -88,7 +116,7 @@ def evaluate(ids, root=WORK):
         report["arms"][meta["arm"]] = summary
         print(meta["provider"], meta["arm"], len(passes), "/", report["denominator"], flush=True)
     report["gate"] = (
-        "fixture only"
+        report["provider"] + " baseline only"
         if report["provider"] != "live"
         else "extended descriptive only"
         if extended

@@ -1,12 +1,14 @@
 """Evidence-backed rules and deterministic comparisons of proposed calculations."""
 
-from typing import Literal
-from itertools import product
-from decimal import Decimal, ROUND_HALF_UP, ROUND_HALF_EVEN
 import json
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
+from itertools import product
+from typing import Literal
+
 from pydantic import Field
-from .protocol import save, BRIEF, contract
+
 from .evidence import Schema
+from .protocol import BRIEF, contract, save
 
 
 class Rule(Schema):
@@ -67,7 +69,9 @@ def compare(rows):
         if not observed:
             continue
 
-        def fits(rate, extra, cutoff, inclusive, sequential, post, tax, rounding):
+        def fits(
+            rate, extra, cutoff, inclusive, sequential, post, tax, rounding, observed=observed
+        ):
             def pct(n, bp):
                 return int((Decimal(n) * bp / 10000).quantize(Decimal(1), rounding=rounding))
 

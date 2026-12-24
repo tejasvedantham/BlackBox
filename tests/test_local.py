@@ -1,5 +1,5 @@
-from blackbox.local import Local, parse
 from blackbox.inference import infer
+from blackbox.local import Local, parse
 from blackbox.protocol import Run
 
 

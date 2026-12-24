@@ -1,8 +1,11 @@
 """Meridian reference service. Never mount this directory in the candidate container."""
 
+import json
+import os
+import sqlite3
 from contextlib import closing
-import json, sqlite3, os
 from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 

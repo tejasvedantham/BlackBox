@@ -1,8 +1,11 @@
-import json, tempfile
+import json
+import tempfile
 from pathlib import Path
+
+from blackbox.protocol import WORK, digest, save
 from meridian import Store
-from blackbox.protocol import digest, save, WORK
-from .pilot import cases, RULES
+
+from .pilot import RULES, cases
 
 
 def trace(call, steps):
@@ -59,7 +62,8 @@ def reference(scenarios, extended=False):
 
 
 def seal(target, extended=False):
-    from .extended import cases as additional, RULES as extra
+    from .extended import RULES as extra
+    from .extended import cases as additional
 
     scenarios = cases() + (additional() if extended else [])
     rules = RULES | extra if extended else RULES

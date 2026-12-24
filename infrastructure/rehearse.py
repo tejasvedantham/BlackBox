@@ -1,8 +1,12 @@
 """Reproduce the shipped offline pilot. Never run the exported code on the host."""
 
+import io
+import json
+import zipfile
 from pathlib import Path
-import io, json, zipfile
+
 from blackbox.protocol import ROOT, WORK, digest, save
+
 from infrastructure.replay import verify
 
 EXPECTED = "3a6665c2271cf947f562cc61c62c58d900019cfca72d095bf6b71c5b533f6c64"
@@ -68,8 +72,8 @@ def restore(root=WORK):
 
 
 if __name__ == "__main__":
-    from evaluation.seal import seal
     from evaluation.score import evaluate
+    from evaluation.seal import seal
 
     seal(WORK / "private" / "pilot-v1.json")
     ids = restore()

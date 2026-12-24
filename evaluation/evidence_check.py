@@ -1,8 +1,11 @@
 """Independent private checkpoint checks for Meridian silent walkthroughs."""
 
-import argparse, json, re
-from blackbox.protocol import WORK, save
+import argparse
+import json
+import re
+
 from blackbox.evidence import media
+from blackbox.protocol import WORK, save
 
 # Manually specified action family and visible screen, in script order.
 LABELS = [

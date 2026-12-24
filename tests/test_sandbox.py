@@ -1,6 +1,6 @@
-from blackbox.build import fixture, check
-from blackbox.sandbox import Sandbox, validate
 import pytest
+from blackbox.build import check, fixture
+from blackbox.sandbox import Sandbox, validate
 
 
 def test_bad_name():

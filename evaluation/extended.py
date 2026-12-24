@@ -1,6 +1,6 @@
 """Additional 110 sealed workflows, kept separate from the 40 pilot scenarios."""
 
-from .pilot import person, item, order, SNAP
+from .pilot import SNAP, item, order, person
 
 RULES = {
     "review": ("follow-up", "Review when pre-discount subtotal exceeds 500000 cents"),

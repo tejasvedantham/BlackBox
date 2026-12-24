@@ -1,9 +1,12 @@
 """Generate in a narrow text contract. Artifacts are never executed on the host."""
 
-import json, zipfile, time
+import json
+import time
+import zipfile
 from pathlib import Path
-from .protocol import ROOT, BRIEF, contract, save, digest
+
 from .evidence import Schema
+from .protocol import BRIEF, ROOT, contract, digest, save
 from .sandbox import NAMES, Sandbox, validate
 
 

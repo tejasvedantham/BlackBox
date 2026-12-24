@@ -1,9 +1,14 @@
 """Typed observations with immutable source coordinates."""
 
-import json, subprocess, hashlib, tempfile
+import hashlib
+import json
+import subprocess
+import tempfile
 from pathlib import Path
-from pydantic import BaseModel, Field, model_validator, ConfigDict
-from .protocol import save, digest
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from .protocol import digest, save
 
 
 class Schema(BaseModel):
@@ -27,7 +32,7 @@ class Event(Schema):
         for d in (self.inputs, self.before, self.after):
             for name, value in d.items():
                 if name in ("total", "price", "discount", "tax", "subtotal") and (
-                    type(value) != int or value < 0
+                    type(value) is not int or value < 0
                 ):
                     raise ValueError("Expected nonnegative integer cents")
         return self

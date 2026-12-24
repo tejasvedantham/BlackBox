@@ -1,7 +1,7 @@
 """Optional shared cap across multiple run IDs. Retain uncertain debits on interruption."""
 
-from contextlib import closing
 import sqlite3
+from contextlib import closing
 from uuid import uuid4
 
 

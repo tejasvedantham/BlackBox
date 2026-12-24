@@ -1,11 +1,18 @@
 """Host-only experiment registry. Only BRIEF and CONTRACT are public inputs."""
 
-from .credentials import key
-
-import hashlib, json, os, shutil, sqlite3, subprocess, time, uuid
-from pathlib import Path
+import hashlib
+import json
+import shutil
+import sqlite3
+import subprocess
+import time
+import uuid
 from importlib.metadata import version
+from pathlib import Path
+
 from pydantic import BaseModel, Field
+
+from .credentials import key
 
 ROOT = Path(__file__).resolve().parents[3]
 WORK = ROOT / "reconstruction-workspace"

@@ -1,9 +1,12 @@
 """Create a portable offline replay without recordings, prompts, keys or withheld inputs."""
 
-import argparse, json, zipfile
+import argparse
+import json
+import zipfile
 from pathlib import Path
-from blackbox.protocol import WORK, digest, save
+
 from blackbox.build import frozen
+from blackbox.protocol import WORK, digest
 from blackbox.sandbox import Sandbox
 
 

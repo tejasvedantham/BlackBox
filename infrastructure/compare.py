@@ -1,10 +1,13 @@
 """Visible UI comparison with one browser context per implementation."""
 
-import argparse, tempfile
+import argparse
+import tempfile
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
-from infrastructure.launch import launch
+
 from blackbox.protocol import WORK, save
+from playwright.sync_api import expect, sync_playwright
+
+from infrastructure.launch import launch
 
 
 def compare(uid, headed=False):

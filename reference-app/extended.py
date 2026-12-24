@@ -1,6 +1,6 @@
 """Optional extended ledger. Legacy pilot instances never enter this module."""
 
-from meridian import apply, require, Rejected
+from meridian import Rejected, apply, require
 
 
 def execute(s, op, d):

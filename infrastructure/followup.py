@@ -1,11 +1,14 @@
 """Film controlled quotes in the reference UI without sharing internal state with BlackBox."""
 
-import argparse, subprocess, tempfile
+import argparse
+import subprocess
+import tempfile
 from decimal import Decimal
 from pathlib import Path
-from playwright.sync_api import sync_playwright, expect
-from meridian import Store
+
 from blackbox.protocol import ROOT
+from meridian import Store
+from playwright.sync_api import expect, sync_playwright
 
 
 def record(cutoff):

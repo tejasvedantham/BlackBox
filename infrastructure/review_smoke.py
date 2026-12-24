@@ -1,5 +1,10 @@
-import os, subprocess, sys, time, socket
-from playwright.sync_api import sync_playwright, expect
+import os
+import socket
+import subprocess
+import sys
+import time
+
+from playwright.sync_api import expect, sync_playwright
 
 
 def main():

@@ -1,12 +1,16 @@
 """Mac-only deterministic baseline. Reads pixels, never the reference or walkthrough script."""
 
-import json, re, subprocess, tempfile
+import json
+import re
+import subprocess
+import tempfile
 from decimal import Decimal
 from pathlib import Path
-from .protocol import ROOT, save
-from .evidence import Events, Event, media, persist
-from .inference import Spec, Entity, Rule, Question, Transition, compare
+
 from .build import Bundle, fixture
+from .evidence import Event, Events, media, persist
+from .inference import Entity, Question, Rule, Spec, Transition, compare
+from .protocol import ROOT, save
 
 
 def parse(items, start, end):

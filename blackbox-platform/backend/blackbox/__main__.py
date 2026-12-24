@@ -1,7 +1,9 @@
-import argparse, json
+import argparse
+import json
 from pathlib import Path
-from .protocol import Run, doctor, Limits
+
 from .pipeline import pipeline, probe, resume
+from .protocol import Limits, Run, doctor
 
 p = argparse.ArgumentParser()
 p.add_argument("command", choices=["doctor", "init", "run", "probe"])
@@ -47,6 +49,7 @@ if args.batch and not args.resume:
 print(run.id, flush=True)
 if args.command == "run":
     import shutil
+
     from .evidence import media
 
     sources = sorted(run.path.glob("source-*"))

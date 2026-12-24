@@ -1,12 +1,16 @@
 """Responses client. Explicit run-local approvals, bounded calls and typed caching."""
 
-from .credentials import key as api_key
+import json
+import math
+import os
+import time
 
-import json, math, time, os
+from openai import APIError, OpenAI
+
 from .budget import Ledger
-from openai import OpenAI, APIError
-from .protocol import MODEL, digest, save
+from .credentials import key as api_key
 from .evidence import media
+from .protocol import MODEL, digest, save
 
 
 class Astra:
