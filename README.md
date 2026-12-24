@@ -2,7 +2,7 @@
 
 BlackBox investigates how much backend behavior can be recovered from a screen recording. Meridian is a synthetic wholesale order desk. BlackBox records what changed on screen, proposes rules, asks for more examples, then runs a candidate service against withheld transactions.
 
-**The live Astra pilot passed its target.** A brief alone scored 12/40, a five-minute silent recording scored 34/40, and two extra recordings raised that to 37/40. All three backends were generated independently. The video arms shared the initial observations. This is one synthetic pilot. The separate 150-case live experiment stopped when API credits ran out.
+**The live Astra pilot passed its target.** A brief alone scored 12/40, a five-minute silent recording scored 34/40, and two extra recordings raised that to 37/40. All three backends were generated independently. The video arms shared the initial observations. This is one synthetic pilot. On the extended suite, the silent walkthrough rose from 116/150 to 128/150 with follow-up evidence. The narrated version fell from 128/150 to 37/150. A mistaken report permission disrupted 92 workflows. See [the experiment record](docs/STATUS.md) for controls and limitations.
 
 ## Try the frozen experiment
 
@@ -20,6 +20,15 @@ Open [BlackBox](http://127.0.0.1:4300/#8252c8385a4d4ee094d00a689627f1f0), [Merid
 The replay verifies the packaged exports and scores each isolated backend again from scratch. A clean checkout displays saved event text and times. The laptop that captured the recordings can also seek through video. No API credential is needed for replay.
 
 Look at rule R011 in the final specification. The system first assumed a discount applied at $1,000. A quote at exactly $1,000 refuted that. At $1,000.01 the discount jumped from $100 to $127. The new rule R042 uses a strict cutoff. Three exception cases remain unresolved.
+
+## Extended demo
+
+```sh
+./bb replay --extended silent
+./bb demo --fresh --candidate fa4d5d3df6124af6a914464a985a5e59
+```
+
+Use `./bb replay --extended narrated` for the second study. With the demo stopped, run `./bb python infrastructure/compare.py a1eac81dfe13447daf6d0e0ec20fa7f1 --headed` to see the reporting discrepancy in the narrated follow-up service. These commands use frozen code and make no model requests.
 
 ## Separate OCR baseline
 

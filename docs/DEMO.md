@@ -14,7 +14,18 @@ Use `./bb demo` for the pilot service or `./bb demo --extended` for the larger r
 
 The synthetic actors on the extended version are selectable demo roles. This is a local test harness without production authentication. Use synthetic data only.
 
-## Five-minute presentation
+## Live study replay
+
+Run `./bb replay --astra` for the live pilot or `./bb replay --extended silent` and `./bb replay --extended narrated` for the two extended trials. All use local containers and frozen artifacts. After replay, launch the printed candidate with `./bb demo --fresh --candidate RUN_ID`. The launcher selects the matching reference protocol.
+
+For a live pilot presentation show R011 and R042 in the rule history. Compare the pricing change at the recorded boundary and inspect a remaining exception in Results. For a longer demonstration replay both extended archives and run the commands below with the demo servers stopped. The first service matches all 15 checks. The second denies the final sales report. Both services passed the earlier finance report check.
+
+```sh
+./bb python infrastructure/compare.py fa4d5d3df6124af6a914464a985a5e59 --headed
+./bb python infrastructure/compare.py a1eac81dfe13447daf6d0e0ec20fa7f1 --headed
+```
+
+## Five-minute OCR baseline presentation
 
 1. Run `./bb replay` once on a fresh checkout. It restores the three archived arms, verifies their checksums and re-executes the 40-case pilot in isolated containers. Existing matching runs keep their recordings.
 2. Start `./bb demo --fresh --candidate c9a110ce487c42238bfaf3f105a8214d`. Open [the investigation](http://127.0.0.1:4300/#c9a110ce487c42238bfaf3f105a8214d). Show the timeline and linked Gold tier examples in **Rules**. Open the bulk adjustment and its revision history. Explain that the candidate pricing routine was fitted inside an existing service template.
@@ -94,9 +105,9 @@ For a paired comparison add `--paired-from B_RUN_ID` when starting C with the sa
 
 ## Extended browser comparison
 
-Use `./bb python infrastructure/compare.py --reference-only` to rehearse the 14 visible steps against a fresh extended Meridian database. This runs no inference and produces no candidate score. For a frozen extended candidate, replace `--reference-only` with its run ID. The script reads the protocol from the frozen run, opens each desk in a separate browser context, uses each desk's own identifiers and stops at the first mismatch. Add `--headed` to watch.
+Use `./bb python infrastructure/compare.py --reference-only` to rehearse the 15 visible steps against a fresh extended Meridian database. This runs no inference and produces no candidate score. For a frozen extended candidate, replace `--reference-only` with its run ID. The script reads the protocol from the frozen run, opens each desk in a separate browser context, uses each desk's own identifiers and stops at the first mismatch. Add `--headed` to watch.
 
-After the pilot order, cancellation and price checks, a sales user submits four displays for review. Check that four are reserved, sales cannot approve, a manager can approve and finance can issue an invoice. The script pays $300, settles the displayed balance, verifies report values, then submits a second order for rejection and compares released stock. These are demonstration actions, separate from the sealed scenarios.
+After the pilot order, cancellation and price checks, a sales user submits four displays for review. Check that four are reserved, sales cannot approve, a manager can approve and finance can issue an invoice. The script pays $300, settles the displayed balance, verifies report values, then submits a second order for rejection and compares released stock. A final sales report check was added after scoring to reproduce the observed permission error. These are demonstration actions, separate from the sealed scenarios.
 
 Before sending either extended recording, verify the exact sampled frames and timestamps locally.
 
@@ -105,3 +116,7 @@ Before sending either extended recording, verify the exact sampled frames and ti
 ```
 
 This checks the full screen inventory pass and every scheduled event clip. It requires a matching video stream and timeline, and checks that only the narrated side contains audio input. It does not measure narration quality or run inference. Optional focused rechecks depend on what the model returns.
+
+## Inspect the candidate inputs
+
+With a candidate running, open [the public action schemas](http://127.0.0.1:8400/contracts). The bridge generates these from Pydantic models for the six pilot operations or eleven extended operations. They describe the public client contract. The frozen services accept JSON dictionaries and implement their own checks. The bridge forwards invalid test cases unchanged so the score includes each service’s actual rejection behavior.

@@ -16,32 +16,45 @@ C gained 25 passes over A and three over B with no regressions. All three gains 
 
 The observation prompt uses Meridian vocabulary. The finite arithmetic grid includes the correct cutoff among alternatives. This pilot measures a synthetic application with a known operation contract, not general recovery of arbitrary software. There was no independent replication of model generation. No withheld failures went back into a repair prompt.
 
-## Budget and extended experiment
+## Extended live experiment
 
-The application ledger estimates $9.82 across all tests, including the $0.04 probe, $8.60 pilot and $1.18 extended work. C includes $0.65 for a redundant inference request cancelled before its output could replace the first proposal. Completed proposals are now restored directly. No reservations remain. The estimate uses standard token prices with per-request rounding and no cache discounts. Check actual billing separately. The $20 project cap remains in effect.
+A clean offline checkout reproduced both extended reports exactly, including every recorded divergence. The 150-case suite includes the 40 pilot cases and 110 additional workflows. A is the same frozen service in both comparisons. Each other arm generated its own backend. The score counts complete scenarios. Partial matches earn no credit.
 
-Both extended branches received HTTP 429 with `credit_balance_exhausted`. The run clock is suspended. The silent and narrated recordings have matching video stream digests. The narrated version adds a synthetic 30-second spoken introduction followed by silence. Offline preflight matched 288 sampled images and their timestamps across the overview and nine scheduled clips. Only the narrated side included audio. No extended live score or narration effect is available. After credit is available, resume in this checkout only, keeping the existing ledger.
+| Recording | A · Brief | B · Walkthrough | C · Walkthrough and follow-up | B minus A | C minus B |
+|---|---:|---:|---:|---:|---:|
+| Silent | 12/150 | 116/150 | 128/150 | +104 | +12 |
+| Spoken introduction | 12/150 | 128/150 | 37/150 | +116 | −91 |
 
-```sh
-./bb budget
-BLACKBOX_ALLOW_LIVE=1 ./bb run --live --resume ddbb275df1dc4daa9645ed3d73a66f75
-BLACKBOX_ALLOW_LIVE=1 ./bb run --live --resume 1ec9f4226d4f4c16bd8a18c0b2f9cbfb --approve-upload
-```
+The silent follow-up gained twelve cases and lost none. It passed 94/105 visible, 29/36 follow-up-discoverable and 5/9 unobserved cases. It missed five review and four role scenarios among its 22 failures. The narrated follow-up gained one case and lost 92 compared with its own B. Neither evaluation reported a worker error.
 
-Use `--extended --sampled` for the remaining new runs, pair C with the corresponding B source, and reuse the same A control. Compare the silent and narrated reports only after checking identical follow-up recordings. Stop at the existing cumulative cap even if the comparison is incomplete.
+**Why the scores diverged.** In 92 of the narrated C failures, the first difference was a permission error on a report request. The service allowed only managers and finance to see reports. The public contract defaults an omitted actor to sales. Meridian allowed that role. This single assumption affected whole workflows, even when earlier actions agreed. The other 18 extended failures began at submission, cancellation, payment, approval or rejection. Three pilot exceptions also failed. The original 14 browser steps all passed on the four video-derived services because the report check ran as finance. A separate post-evaluation check now switches to sales and reproduces the difference. The frozen services, benchmark cases and scores were left unchanged.
+
+**Controls.** Both videos have the same 967.96 seconds of picture. One has a 30-second synthetic spoken introduction and silence thereafter. Preflight matched 288 sampled images and timestamps across the overview and nine scheduled event clips. Each B analyzed the overview and first clip separately. The narrated B reused the eight remaining event reads after checking for digital silence, identical images and timestamps, and the same prompts. Focused rechecks were separate. B and C shared the initial observations within each pair. Both C runs independently prioritized pricing cutoffs and tax rounding. The operator recorded eight quotes in one 24.20-second follow-up and ended questioning there. Its event log was shared between the two C runs. Rule inference and generation remained separate. Three builds required a local positional-argument fix in generated test helpers. No service logic or assertions were changed by that fix.
+
+One run per condition cannot separate a narration effect from model variability. Shared observations also mean the arms are paired. Treat these as descriptive results on one synthetic app. No generalization or production readiness claim follows from the scores.
+
+| Extended run | Active time | Estimated incremental cost |
+|---|---:|---:|
+| A, shared | 190 s | $0.60 |
+| Silent B | 450 s | $4.61 |
+| Silent C | 424 s | $1.76 |
+| Narrated B | 361 s | $2.49 |
+| Narrated C | 456 s | $1.46 |
+
+The local ledger estimates $19.56 across the $0.04 probe, $8.60 pilot and $10.92 extended experiment. The pilot includes $0.65 for a redundant cancelled request. No reservations remain. The ledger rounds up each response and ignores discounts. The key dashboard displayed $16.05 of $20 at the final check. The dashboard reading may lag billing. All replays run offline.
 
 ## Phase checks
 
-| Phase | Implemented and checked locally | Remaining evidence |
+| Phase | Implemented and checked locally | Verification and limits |
 |---|---|---|
 | 0 · Protocol | A/B/C CLI runs, locked dependencies, preflight, per-run and shared budget reservations, cancellation and fake-provider checks | Probe passed. Upload deletion, usage accounting and cancellation observed |
 | 1 · Reference | Pilot uses an atomic SQLite ledger and integer cents. Two fresh HTTP resets matched 40/40. A broken pricing calculation failed all eight discount checks. The silent recording includes 20 labeled checkpoints | Synthetic ERP only |
-| 2 · Evidence | Typed events, original time ranges, reinspection, per-run cache and citations. On the pilot recording whole-frame OCR matched 17/20 labeled checkpoints. A later extraction with a magnified stock region matched 20/20 | Hosted pilot 20/20. Extended extraction interrupted |
+| 2 · Evidence | Typed events, original time ranges, reinspection, per-run cache and citations. On the pilot recording whole-frame OCR matched 17/20 labeled checkpoints. A later extraction with a magnified stock region matched 20/20 | Hosted pilot 20/20. Extended evidence extracted for both recordings |
 | 3 · Inference | Tested ambiguous, resolved and contradicted rules. Two recorded probes narrowed the offline threshold search. Specification and revision diffs are reviewable | Reviewed pricing revision. No exhaustive rule audit |
-| 4 · Generation | Executed synthetic services inside non-root disposable containers. Tested persistence across a fresh interpreter, isolated dependencies, missing sentinel, no network route, repair loop and altered archives | All three generated pilot services froze. Production suitability unverified |
+| 4 · Generation | Executed synthetic services inside non-root disposable containers. Tested persistence across a fresh interpreter, isolated dependencies, missing sentinel, no network route, repair loop and altered archives | Three pilot and five extended live services froze. Production suitability unverified |
 | 5 · Evaluation | Frozen candidate scoring with fresh workers, first divergence, categories, visibility, pairwise deltas and aggregate statistics. A clean offline checkout reproduced the shipped results | Live pilot gate passed |
 | 6 · Review | Angular UI, SSE resume, cancellation, cleanup, timeline, rule citations, model view, source, ZIP export and score breakdown. Two Chromium contexts verified stock rejection, reservation and release. The negative control diverged on tax | B and C browser checks passed |
-| 7 · Extended | 15 reference views. Roles, approvals, invoices, partial payments, receipts, balances and reporting. Two fresh HTTP resets matched the 150-case seal. The extended browser script checks 43 transitions | Evaluate newly generated extended backends. The 14-step reference rehearsal passed. The matched narrated video is ready for hosted evaluation |
+| 7 · Extended | 15 reference views. Roles, approvals, invoices, partial payments, receipts, balances and reporting. Two fresh HTTP resets matched the 150-case seal. The extended browser script checks 43 transitions | Both live comparisons scored. The added sales report check exposes a real discrepancy |
 
 ## Separate offline OCR baseline
 
@@ -74,6 +87,6 @@ The fixed negative control passed 13/40 on each pilot arm and 0/150 on each exte
 - The silent pilot video is 314.92 seconds and the extended video is 967.96 seconds. Both are 1440 × 900. The two boundary clips each run for 17.12 seconds. Recordings stay in the local ignored directory.
 - Three additional fresh offline batches reproduced A 13/40, B 31/40 and C 35/40 each time. The B minus A delta was 18 and C minus B was 4 in all three. This tests deterministic repeatability on the same footage.
 - The final offline C comparison matched setup, insufficient-stock rejection, inventory after order submission, inventory after cancellation and the displayed pricing check. The negative control stopped on the tax mismatch as intended.
-- The clean local clone used cached dependencies, the prebuilt image and no key. Both UI builds, reference resets, test suite at that revision, replay verification and export audit passed. The subsequent narration-pair test uses mocked media metadata. The main checkout passed 48 tests including credit handling, review settings and sampled narration controls.
+- The clean local clone used cached dependencies, the prebuilt image and no key. Both UI builds, reference resets, test suite at that revision, replay verification and export audit passed. The subsequent narration-pair test uses mocked media metadata. The main checkout passed 55 tests including credit handling, review settings and sampled narration controls.
 - The installed SDK serialized upload, hosted video input, usage handling and cleanup through an in-memory HTTP transport with a dummy key. Hosted verification is reported separately above.
-- A future paired run can use `./bb python -m evaluation.narration SILENT_REPORT NARRATED_REPORT`. Use the same A control for both reports and keep corresponding B and C videos visually identical. Use the same follow-up clips and model settings. This comparison remains unexecuted on real narration.
+- The original checkout can compare reports with `./bb python -m evaluation.narration SILENT_REPORT NARRATED_REPORT`. Source recordings are needed for the video digest checks. The portable archives support scoring without the recordings.

@@ -1,10 +1,10 @@
 # BlackBox | Technical implementation plan
 
-**Status** Proposed · [Product requirements](PRD.md) · [Repository overview](../README.md)
+**Status** Implemented and evaluated · [Results and limitations](STATUS.md) · [Product requirements](PRD.md) · [Repository overview](../README.md)
 
 ## Delivery strategy
 
-Build one reproducible experiment end to end, then add the visual demo. Phases 0–5 deliver Experiment Zero. Phases 6–7 turn the validated pipeline into a laptop demonstration. The phase exits below are acceptance checks for future implementation.
+Build one reproducible experiment end to end, then add the visual demo. Phases 0–5 deliver Experiment Zero. Phases 6–7 turn the validated pipeline into a laptop demonstration. The phase exits below are acceptance checks for each milestone.
 
 ### Runtime and ownership
 
