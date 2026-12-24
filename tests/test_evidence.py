@@ -106,3 +106,23 @@ def test_checkpoint_product_and_missing_text():
     assert not matches(mark, {"available-0": 7, "available-1": 12})
     assert matches(mark, {"available-0": 12})
     assert not matches({"value": "Saved example"}, {})
+
+
+def test_paired_observations(tmp_path):
+    from blackbox.evidence import paired
+
+    path = video(tmp_path)
+    b = Run("B", root=tmp_path)
+    rows = extract(
+        b, path, lambda cls, *_: Screens(screens=[]) if cls == Screens else Events(events=[event()])
+    )
+    (b.path / "spec-0.json").write_text("private")
+    c = Run("C", root=tmp_path)
+    assert paired(c, path, b.id) == rows
+    assert not (c.path / "spec-0.json").exists()
+    assert paired(c, path, b.id) == rows
+    (c.path / media(path)["digest"] / "events.jsonl").write_bytes(b"")
+    with pytest.raises(ValueError, match="changed"):
+        paired(c, path, b.id)
+    with pytest.raises(ValueError):
+        paired(b, path, c.id)

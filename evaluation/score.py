@@ -61,6 +61,16 @@ def evaluate(ids, root=WORK):
         != 1
     ):
         raise ValueError("Experiment settings differ")
+    if origin := manifests[2].get("paired_from"):
+        if origin != ids[1]:
+            raise ValueError("Mismatched paired B run")
+        for uid in ids[1:]:
+            initial = next(iter(set(manifests[1]["inputs"]) - {"brief"}))
+            if (
+                digest((root / uid / initial / "events.jsonl").read_bytes())
+                != manifests[2]["paired_digest"]
+            ):
+                raise ValueError("Mismatched paired observations")
     subprocess.run(["docker", "image", "inspect", IMAGE], stdout=subprocess.DEVNULL, check=True)
     report = {"provider": arms[0][1]["provider"], "denominator": len(suite["cases"]), "arms": {}}
     previous = None
@@ -85,6 +95,7 @@ def evaluate(ids, root=WORK):
         summary.update(
             id=meta["id"],
             passed=len(passes),
+            paired_from=meta.get("paired_from"),
             first_divergences=failures,
             contract_failures=[
                 k for k, v in failures.items() if v.get("actual") == {"error": "unsupported"}

@@ -218,3 +218,51 @@ def persist(folder, key, rows):
     )
     save(folder / "evidence-index.json", index)
     return rows
+
+
+def paired(run, path, origin):
+    """Hold measurement noise fixed in a paired B/C study. Copy observations only."""
+    import re
+
+    if run.meta["arm"] != "C" or not re.fullmatch("[0-9a-f]{32}", origin):
+        raise ValueError("Pairing requires arm C and a valid B run")
+    source = run.path.parent / origin
+    meta = json.loads((source / "manifest.json").read_text())
+    info = media(path)
+    key = info["digest"]
+    if (
+        meta["arm"] != "B"
+        or meta["inputs"].get(key) != info
+        or bool(meta.get("extended")) != bool(run.meta.get("extended"))
+        or any(
+            meta[k] != run.meta[k]
+            for k in ("provider", "model", "prompt_version", "lock", "limits")
+        )
+    ):
+        raise ValueError("Incompatible observation source")
+    folder = run.path / key
+    folder.mkdir(exist_ok=True)
+    location = folder if run.meta.get("paired_digest") else source / key
+    data = (location / "events.jsonl").read_bytes()
+    fingerprint = digest(data)
+    if run.meta.get("paired_digest", fingerprint) != fingerprint:
+        raise ValueError("Paired observations changed")
+    rows = []
+    for line in data.splitlines():
+        row = json.loads(line)
+        rid = row.pop("id")
+        clip_id = row.pop("clip_id")
+        event = Event.model_validate(row)
+        if event.end_ms > info["duration"] or not clip_id.startswith(key[:12] + "-"):
+            raise ValueError("Wrong source coordinates")
+        row["clip_id"] = clip_id
+        if digest((key + json.dumps(row, sort_keys=True)).encode())[:20] != rid:
+            raise ValueError("Paired observation changed")
+        rows.append(row)
+    screens = json.loads((location / "screens.json").read_text())
+    save(folder / "screens.json", screens)
+    run.meta["inputs"][key] = info
+    result = persist(folder, key, rows)
+    run.meta["paired_digest"] = fingerprint
+    run.stage("paired-observations", origin)
+    return result

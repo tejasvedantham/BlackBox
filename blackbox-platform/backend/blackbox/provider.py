@@ -31,7 +31,7 @@ class Astra:
         run.check()
         info = media(path) if path else {}
         source = info.get("digest")
-        sampled = path and run.meta.get("sampled")
+        sampled = path and (run.meta.get("sampled") or run.meta.get("paired_from"))
         if source and source not in run.meta["inputs"] and run.path not in path.parents:
             raise ValueError("Unapproved recording")
         instructions = (

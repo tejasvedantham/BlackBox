@@ -89,7 +89,11 @@ def pipeline(run, paths, finish=False):
         ask = Astra(run) if live else Local(run) if local else Offline(arm)
         rows = []
         for i, path in enumerate(paths or [None]):
-            if path:
+            if i == 0 and path and run.meta.get("paired_from"):
+                from .evidence import paired
+
+                rows.extend(paired(run, path, run.meta["paired_from"]))
+            elif path:
                 rows.extend(ask.extract(path) if local else extract(run, path, ask))
             elif not live and not local and arm != "A":
                 rows = [

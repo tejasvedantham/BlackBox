@@ -15,6 +15,7 @@ p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
 p.add_argument("--resume")
 p.add_argument("--batch")
+p.add_argument("--paired-from", help="Hold initial observations fixed using the specified B run")
 p.add_argument(
     "--sampled",
     action="store_true",
@@ -43,6 +44,11 @@ run = (
     if args.resume
     else Run(args.arm, args.live, Limits(cents=args.budget_cents))
 )
+if args.paired_from:
+    if not args.live or args.command != "run" or args.arm != "C" or args.resume:
+        p.error("Pair only a new live C run")
+    run.meta.update(paired_from=args.paired_from)
+    run.stage("pair-selected")
 if args.sampled:
     if not args.live or args.command != "run" or args.resume:
         p.error("Select sampled mode on a new live run only")
