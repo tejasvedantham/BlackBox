@@ -25,7 +25,16 @@ def test_matched_pair(tmp_path, monkeypatch):
     monkeypatch.setattr(
         narration,
         "frozen",
-        lambda *_: ({}, dict(model="fake", limits={}, lock="x", prompt_version="1")),
+        lambda *_: (
+            {},
+            dict(
+                model="fake",
+                limits={},
+                lock="x",
+                prompt_version="1",
+                inputs={narration.digest(b""): {}},
+            ),
+        ),
     )
     monkeypatch.setattr(narration, "video_digest", lambda x: "matching")
     monkeypatch.setattr(
