@@ -2,7 +2,7 @@
 
 import json, zipfile, time
 from pathlib import Path
-from .protocol import ROOT, BRIEF, CONTRACT, save, digest
+from .protocol import ROOT, BRIEF, contract, save, digest
 from .evidence import Schema
 from .sandbox import NAMES, Sandbox, validate
 
@@ -61,7 +61,7 @@ def generate(run, spec, rows, ask):
     base = (
         BRIEF
         + "\n"
-        + CONTRACT
+        + contract(run)
         + """
 Return two complete Python files as strings service and tests and a rule ID to function mapping.
 service.py must expose FastAPI app, POST /action/{op} accepting a JSON object, always returning JSON.

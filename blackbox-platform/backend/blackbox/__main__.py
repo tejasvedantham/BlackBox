@@ -12,6 +12,7 @@ p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
 p.add_argument("--resume")
 p.add_argument("--batch")
+p.add_argument("--extended", action="store_true")
 p.add_argument("--finish", action="store_true")
 args = p.parse_args()
 if args.command == "doctor":
@@ -28,6 +29,12 @@ run = (
 )
 if args.live != (run.meta["provider"] == "live"):
     p.error("Provider changed")
+if args.extended and not args.resume:
+    from .protocol import BRIEF, contract, digest
+
+    run.meta["extended"] = True
+    run.meta["inputs"]["brief"] = digest((BRIEF + contract(run)).encode())
+    run.stage("extended")
 if args.batch and not args.resume:
     run.meta["batch"] = args.batch
     run.stage("budget-set")

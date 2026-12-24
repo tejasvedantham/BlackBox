@@ -7,6 +7,7 @@ from blackbox.protocol import WORK, save, digest
 from blackbox.build import frozen
 from blackbox.sandbox import Sandbox, IMAGE
 
+EXTENDED_DIGEST = "b4f3fb746b3068bd8115faf8426977869a764ced445ed6e3afcfdbfba51d4cc0"
 PILOT_DIGEST = "81d895981cf2297c0c39f1265df37b84c2e131a0e8a1e8177ee14dc999003dbf"
 
 
@@ -27,11 +28,14 @@ def evaluate_one(files, case, expected):
 
 
 def evaluate(ids, root=WORK):
-    path = root / "private" / "pilot-v1.json"
-    if digest(path.read_bytes()) != PILOT_DIGEST:
+    arms = [frozen(root, idx) for idx in ids]
+    extended = bool(arms[0][1].get("extended"))
+    if any(bool(m.get("extended")) != extended for _, m in arms):
+        raise ValueError("Different protocols")
+    path = root / "private" / ("extended-v1.json" if extended else "pilot-v1.json")
+    if digest(path.read_bytes()) != (EXTENDED_DIGEST if extended else PILOT_DIGEST):
         raise ValueError("Wrong pilot seal")
     suite = json.loads(path.read_text())
-    arms = [frozen(root, idx) for idx in ids]
     if [m["arm"] for _, m in arms] != list("ABC"):
         raise ValueError("Require frozen A, B and C in order")
     if (
@@ -86,6 +90,8 @@ def evaluate(ids, root=WORK):
     report["gate"] = (
         "fixture only"
         if report["provider"] != "live"
+        else "extended descriptive only"
+        if extended
         else report["arms"]["C"]["passed"] >= max(30, report["arms"]["A"]["passed"] + 4)
     )
     save(root / "private" / ("score-" + "-".join(ids) + ".json"), report)

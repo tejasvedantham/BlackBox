@@ -5,7 +5,7 @@ from itertools import product
 from decimal import Decimal, ROUND_HALF_UP, ROUND_HALF_EVEN
 import json
 from pydantic import Field
-from .protocol import save, BRIEF, CONTRACT
+from .protocol import save, BRIEF, contract
 from .evidence import Schema
 
 
@@ -130,7 +130,7 @@ def infer(run, rows, ask, revision):
     prompt = (
         BRIEF
         + "\n"
-        + CONTRACT
+        + contract(run)
         + """
 Propose a versioned relational model and lifecycle from these observations. Include failed actions.
 Use only exact event IDs in evidence, conflicts and counterexamples. Distinguish inferred designs

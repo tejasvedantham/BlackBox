@@ -128,3 +128,18 @@ class Run:
         self.meta["spent"] += amount
         self.meta["reserved"] -= reservation
         self.stage("settled")
+
+
+EXTENSION = """
+Extended scope: include actor ('sales', 'manager', 'finance', default sales) and owner
+on orders, approve(id), reject(id), invoice(id), pay(id,amount), report(). Order
+states can include Pending, Confirmed, Rejected, Cancelled and Invoiced.
+Invoices have id, order, total, balance and status (Open, Partial, Paid).
+Payments have id, invoice, amount. Include invoices and payments arrays in snapshots.
+Report confirmed (sales value), pending (count), invoiced, paid and outstanding.
+Unsupported roles use the permission error category. Follow observations for semantics.
+"""
+
+
+def contract(run):
+    return CONTRACT + (EXTENSION if run.meta.get("extended") else "")
