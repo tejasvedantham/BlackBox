@@ -125,6 +125,22 @@ def compare(rows):
     return findings
 
 
+def distinguish_history(spec, previous, revision):
+    """Retain a rejected earlier rule separately from its unique active replacement."""
+    if not revision:
+        return
+    for prior in previous.get("rules", []):
+        matches = [r for r in spec.rules if r.id == prior["id"]]
+        if len(matches) != 2:
+            continue
+        retired = [r for r in matches if r.status == "contradicted" and r.conflicts]
+        active = [
+            r for r in matches if r.status != "contradicted" and not r.conflicts and r.evidence
+        ]
+        if len(retired) == len(active) == 1:
+            retired[0].id += f"@retired-{revision}"
+
+
 def infer(run, rows, ask, revision):
     run.stage("inferring")
     known = {r["id"] for r in rows}
@@ -145,6 +161,7 @@ discriminate alternatives. Arithmetic checks use a limited grid and never prove 
         + json.dumps(dict(previous=previous, events=rows, arithmetic=checks))
     )
     spec = ask(Spec, prompt)
+    distinguish_history(spec, previous, revision)
     ids = {r.id for r in spec.rules}
     if len(ids) != len(spec.rules):
         raise ValueError("Duplicate rules")

@@ -116,3 +116,33 @@ def test_credit_rejection_pauses_run(tmp_path, monkeypatch):
     assert run.meta["state"] == "credit-exhausted"
     assert run.meta["waiting_since"] and not run.meta["reserved"]
     assert summary(tmp_path)["available_cents"] == 2000
+
+
+def test_text_only_preflight_keeps_global_limit(tmp_path, monkeypatch):
+    from types import SimpleNamespace as NS
+
+    from blackbox.budget import Ledger, summary
+
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-transport")
+    run = Run("A", True, Limits(cents=2000), tmp_path)
+    run.configure_experiment(sampled=True, extended=True)
+    Ledger(tmp_path, "previous", 2000).hold(1920)
+    inputs = []
+
+    def count(**kw):
+        inputs.append(kw["input"])
+        return NS(input_tokens=9000)
+
+    def generate(**kw):
+        assert inputs == [kw["input"]]
+        assert kw["max_output_tokens"] == 15000
+        assert 0 <= summary(tmp_path)["available_cents"] <= 11
+        return NS(
+            status="completed",
+            usage=NS(input_tokens=9000, output_tokens=10),
+            output_text='{"events":[]}',
+        )
+
+    client = NS(responses=NS(input_tokens=NS(count=count), create=generate))
+    assert Astra(run, client)(Events, "abc" * 15000).events == []
+    assert summary(tmp_path)["available_cents"] == 72

@@ -64,3 +64,20 @@ def test_contract_cannot_count_as_observed(tmp_path):
     rule = infer(run, [], lambda *_: proposal, 0).rules[0]
     assert rule.status == "unknown"
     assert rule.effect in rule.assumption
+
+
+def test_retired_and_replacement_are_distinct():
+    from blackbox.inference import distinguish_history
+    from blackbox.pipeline import Offline
+
+    proposal = Offline("C")(Spec, "")
+    old = proposal.rules[0]
+    prior = proposal.model_dump()
+    old.status = "contradicted"
+    old.conflicts = ["counterexample"]
+    proposal.rules.append(
+        old.model_copy(update=dict(status="supported", evidence=["counterexample"], conflicts=[]))
+    )
+    distinguish_history(proposal, prior, 1)
+    assert [r.id for r in proposal.rules] == ["discount@retired-1", "discount"]
+    assert proposal.questions[0].rule == "discount"

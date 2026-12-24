@@ -6,7 +6,7 @@ import os
 
 from openai import APIError, OpenAI
 
-from .budget import Ledger
+from .budget import Ledger, summary
 from .credentials import key as api_key
 from .evidence import media
 from .protocol import MODEL, digest, save
@@ -87,6 +87,32 @@ class Astra:
         reservation = math.ceil((input_bound * in_rate + max_out * out_rate) / 10000)
         if run.meta.get("remote_file"):
             raise RuntimeError("Remote cleanup pending before another request")
+        if compact and not path:
+            available = summary(run.path.parent)["available_cents"]
+            if 0 < available < reservation and run.meta["calls"] < run.limits.calls:
+                # Measure the same approved text request before reserving generation.
+                # This endpoint counts input only and cannot generate output.
+                try:
+                    counted = self.client.responses.input_tokens.count(
+                        model=MODEL,
+                        instructions=instructions,
+                        input=[dict(role="user", content=parts)],
+                        text={"format": {"type": "json_object"}},
+                        tools=[],
+                        timeout=30,
+                    ).input_tokens
+                except APIError:
+                    raise RuntimeError(
+                        "Could not verify input size. No generation started."
+                    ) from None
+                if type(counted) is not int or counted <= 0:
+                    raise ValueError("Invalid token count")
+                input_bound = counted + 2048
+                in_rate, out_rate = rates(input_bound)
+                reservation = math.ceil((input_bound * in_rate + max_out * out_rate) / 10000)
+                run.meta.setdefault("preflight_counts", []).append(
+                    dict(input=counted, reservation=reservation)
+                )
         run.reserve(reservation)
         ledger = Ledger(run.path.parent, run.meta.get("batch", run.id), run.limits.cents)
         try:
