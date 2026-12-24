@@ -6,6 +6,7 @@ import time
 from contextlib import asynccontextmanager
 
 from blackbox.build import frozen
+from blackbox.contracts import payloads
 from blackbox.protocol import WORK
 from blackbox.sandbox import Sandbox
 from fastapi import FastAPI, HTTPException
@@ -13,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 
 def create_app():
-    files, _ = frozen(WORK, os.environ["BLACKBOX_EXPORT"])
+    files, meta = frozen(WORK, os.environ["BLACKBOX_EXPORT"])
     worker = Sandbox(files)
     lock = threading.Lock()
 
@@ -31,6 +32,12 @@ def create_app():
         allow_methods=["POST"],
         allow_headers=["Content-Type"],
     )
+
+    models = payloads(bool(meta.get("extended")))
+
+    @app.get("/contracts")
+    def contracts():
+        return {op: model.model_json_schema() for op, model in models.items()}
 
     @app.post("/action/{op}")
     def dispatch(op: str, d: dict):
