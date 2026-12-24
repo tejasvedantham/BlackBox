@@ -87,7 +87,14 @@ def create_app():
     async def local(request: Request, call_next):
         if request.method != "GET" and request.headers.get("X-BlackBox") != "local":
             return JSONResponse({"detail": "Local client required"}, 403)
-        if request.headers.get("sec-fetch-site") == "cross-site":
+        # Allow a link to the static dashboard, never cross-site API or frame access.
+        landing = (
+            request.method == "GET"
+            and request.url.path == "/"
+            and request.headers.get("sec-fetch-mode") == "navigate"
+            and request.headers.get("sec-fetch-dest") == "document"
+        )
+        if request.headers.get("sec-fetch-site") == "cross-site" and not landing:
             return JSONResponse({}, 403)
         return await call_next(request)
 

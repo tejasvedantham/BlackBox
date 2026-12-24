@@ -22,3 +22,18 @@ def test_live_disabled(monkeypatch):
         ).status_code
         == 403
     )
+
+
+def test_external_dashboard_link(tmp_path, monkeypatch):
+    dist = tmp_path / "blackbox-platform/frontend/dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("dashboard")
+    monkeypatch.setattr("blackbox.workspace.ROOT", tmp_path)
+    c = TestClient(create_app())
+    c.headers.update(
+        {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+    )
+    assert c.get("/").text == "dashboard"
+    assert c.get("/api/config").status_code == 403
+    assert c.get("/", headers={"Sec-Fetch-Dest": "iframe"}).status_code == 403
+    assert c.post("/api/runs", headers={"X-BlackBox": "local"}).status_code == 403
