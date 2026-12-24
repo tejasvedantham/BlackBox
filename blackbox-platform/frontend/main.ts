@@ -2,10 +2,10 @@ import "@angular/compiler";
 import { Component, signal } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 
-import { Icon, Core } from "./visuals";
+import { Icon } from "./visuals";
 
 @Component({
-  imports: [Icon, Core],
+  imports: [Icon],
   host: {
     "[class.focused]": "focused()",
     "(window:keydown.escape)": "unfocus()",
@@ -20,11 +20,13 @@ import { Icon, Core } from "./visuals";
     }
     <aside [class.open]="drawer()">
       <strong
-        ><svg viewBox="0 0 36 38" width="34" height="36" aria-hidden="true">
-          <path fill="#ccbaff" d="M18 1 35 10 18 19 1 10Z" />
-          <path fill="#976aff" d="M1 13 16.5 21v16L1 28Z" />
-          <path fill="#6f45f6" d="M35 13 19.5 21v16L35 28Z" />
-          <path fill="#361b89" d="M18 6 26 10 18 14 10 10Z" /></svg
+        ><svg viewBox="0 0 28 28" width="25" height="25" aria-hidden="true">
+          <path fill="currentColor" d="M0 0h28v28H0z" />
+          <path
+            stroke="white"
+            stroke-width="2.5"
+            d="M6 7h7m-6 0v7m15 7h-7m6 0v-7"
+          /></svg
         >BlackBox
         <button
           class="mobile"
@@ -57,9 +59,7 @@ import { Icon, Core } from "./visuals";
           </button>
         }
       </div>
-      <div class="workspace">
-        <mark class="good"></mark>Local workspace <bb-icon name="pulse" />
-      </div>
+      <div class="workspace"><mark class="good"></mark>Local workspace</div>
     </aside>
     <main>
       <header>
@@ -70,7 +70,7 @@ import { Icon, Core } from "./visuals";
         >
           <bb-icon name="menu" />
         </button>
-        <bb-icon name="lab" /> <span>Reconstruction lab</span> <i>/</i>
+        <span>Experiments</span> <i>/</i>
         <code>{{ id ? id.slice(0, 8) : "New experiment" }}</code>
         @if (detail()) {
           <button
@@ -93,10 +93,8 @@ import { Icon, Core } from "./visuals";
         <p role="alert">{{ error() }}</p>
       }
       @if (!id) {
-        <section class="hero intro">
-          <bb-core />
+        <section class="intro">
           <div>
-            <h3>Experiment Zero</h3>
             <h1>Reconstruct a backend</h1>
           </div>
         </section>
@@ -111,6 +109,7 @@ import { Icon, Core } from "./visuals";
                 type="button"
                 (click)="arm.set(a)"
                 [class.picked]="a === arm()"
+                [attr.aria-pressed]="a === arm()"
               >
                 <b>{{ a }}</b>
                 <h2>{{ names[a] }}</h2>
@@ -209,28 +208,28 @@ import { Icon, Core } from "./visuals";
           </article>
         </form>
       } @else if (detail(); as d) {
-        <section class="hero">
-          <bb-core />
-          <div class="identity">
-            <h3>
-              <bb-icon name="spark" />{{
+        <section class="overview">
+          <div>
+            <h1>{{ d.meta.title || names[d.meta.arm] }}</h1>
+            <div class="meta">
+              <span
+                >{{ d.meta.extended ? "Extended" : "Pilot" }} · Arm
+                {{ d.meta.arm }}</span
+              >
+              <span>{{
                 d.meta.provider === "live"
                   ? "GPT-6.3 Astra"
                   : d.meta.provider === "local"
                     ? "Local OCR"
                     : "Offline fixture"
-              }}
-              <i>/</i> Arm {{ d.meta.arm }}
-            </h3>
-            <h1>{{ d.meta.title || names[d.meta.arm] }}</h1>
-            <div class="meta">
-              <em
-                ><mark [class.good]="d.meta.state === 'frozen'"></mark
-                >{{ d.meta.state }}</em
-              >
-              {{ d.meta.extended ? "Extended" : "Pilot" }}
-              {{ d.meta.replay ? "· Archived replay" : "" }}
-              {{ d.meta.sampled ? "· Sampled" : "" }}
+              }}</span>
+              <em>{{ d.meta.state }}</em>
+              @if (d.meta.replay) {
+                <span>Archived replay</span>
+              }
+              @if (d.meta.sampled) {
+                <span>Sampled</span>
+              }
             </div>
           </div>
           @if (d.scores[0]; as score) {
@@ -239,41 +238,13 @@ import { Icon, Core } from "./visuals";
               (click)="tab.set('Results')"
               title="View results"
             >
-              <span class="ring" [style.--pct]="percent(score) + '%'"
-                ><b>{{ percent(score) }}<small>%</small></b></span
-              >
-              <span
-                >Match rate<small
-                  >{{ score.passed }} / {{ score.total }} checks</small
-                ></span
+              <b>{{ percent(score) }}%</b>
+              <small
+                >{{ score.passed }} of {{ score.total }} checks passed</small
               >
             </button>
           }
         </section>
-        <div class="metrics">
-          @for (
-            m of [
-              ["pulse", "Observed events", d.events.length],
-              ["layers", "Rules inferred", d.spec.rules?.length || 0],
-              ["clips", "Follow-ups", d.meta.revision || 0],
-              ["time", "Elapsed", elapsed(d.meta)],
-              ["coin", "Est. cost", "$" + (d.meta.spent / 100).toFixed(2)],
-            ];
-            track m[0]
-          ) {
-            <div>
-              <bb-icon [name]="m[0]" /><span
-                >{{ m[1]
-                }}<b
-                  >{{ m[2] }}
-                  @if (m[0] === "coin" && d.meta.limits.cents) {
-                    <small>/ {{ "$" + d.meta.limits.cents / 100 }}</small>
-                  }
-                </b></span
-              >
-            </div>
-          }
-        </div>
         <nav>
           @for (t of tabs; track t) {
             <button
@@ -281,7 +252,12 @@ import { Icon, Core } from "./visuals";
               [class.selected]="tab() === t"
               (click)="tab.set(t)"
             >
-              <bb-icon [name]="t" />{{ t }}
+              {{ t }}
+              @if (t === "Rules" || t === "Evidence") {
+                <small aria-hidden="true">{{
+                  t === "Rules" ? d.spec.rules?.length || 0 : d.events.length
+                }}</small>
+              }
             </button>
           }
         </nav>
@@ -307,7 +283,7 @@ import { Icon, Core } from "./visuals";
           <div class="grid">
             <article class="timeline">
               <h2>
-                <bb-icon name="pulse" />Timeline
+                Timeline
                 <small>{{ filtered(d).length }}</small>
               </h2>
               <div class="filters">
@@ -318,7 +294,7 @@ import { Icon, Core } from "./visuals";
                 >
                   <option value="">All recordings</option>
                   @for (n of sources(d); track n) {
-                    <option [value]="n">
+                    <option [value]="n" [selected]="clip() === n.toString()">
                       {{ n ? "Follow-up " + n : "Initial" }}
                     </option>
                   }
@@ -331,14 +307,7 @@ import { Icon, Core } from "./visuals";
                     [class.chosen]="event()?.id === e.id"
                     (click)="seek(e)"
                   >
-                    <i></i
-                    ><span
-                      ><small>{{ timecode(e) }}</small
-                      >{{ e.action }}</span
-                    >
-                    @if (event()?.id === e.id) {
-                      <bb-icon name="pulse" />
-                    }
+                    <small>{{ timecode(e) }}</small><span>{{ e.action }}</span>
                   </button>
                 } @empty {
                   <p>No recorded events.</p>
@@ -347,7 +316,7 @@ import { Icon, Core } from "./visuals";
             </article>
             <article class="viewer">
               <h2>
-                <bb-icon name="video" />Recording
+                {{ event()?.action || "Recording" }}
                 <small>{{ event() ? timecode(event()) : "" }}</small>
               </h2>
               @if (event(); as e) {
@@ -374,7 +343,7 @@ import { Icon, Core } from "./visuals";
               }
               @if (event(); as e) {
                 <h2 class="obs">
-                  {{ e.action }} <small>{{ e.screen }}</small>
+                  State changes <small>{{ e.screen }}</small>
                 </h2>
                 <div class="fact labels">
                   <span>Field</span><span>Before</span><i></i><span>After</span>
@@ -475,7 +444,7 @@ import { Icon, Core } from "./visuals";
           @for (summary of d.scores; track $index) {
             <article>
               <h2>
-                <bb-icon name="Results" />Frozen comparison ·
+                Frozen comparison ·
                 {{ summary.total }} scenarios
               </h2>
               @for (arm of keys(summary.arms); track arm) {
@@ -533,6 +502,19 @@ import { Icon, Core } from "./visuals";
           }
         }
         @if (tab() === "Run log") {
+          <dl>
+            <dt>Elapsed</dt>
+            <dd>{{ elapsed(d.meta) }}</dd>
+            <dt>Estimated cost</dt>
+            <dd>
+              {{ "$" + (d.meta.spent / 100).toFixed(2) }}
+              @if (d.meta.limits.cents) {
+                of {{ "$" + d.meta.limits.cents / 100 }}
+              }
+            </dd>
+            <dt>Follow-ups</dt>
+            <dd>{{ d.meta.revision || 0 }}</dd>
+          </dl>
           <article>
             @for (line of log(); track $index) {
               <p>{{ line }}</p>
@@ -760,11 +742,15 @@ class App {
     )
       this.create();
   }
+  money = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+  });
   value(k: string, n: any) {
     if (n === undefined) return "—";
     return [...this.amounts, "price", "confirmed-sales"].includes(k) &&
       typeof n === "number"
-      ? "$" + (n / 100).toFixed(2)
+      ? this.money.format(n / 100)
       : String(n);
   }
   find(id: string) {
