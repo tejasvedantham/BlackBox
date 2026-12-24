@@ -1,0 +1,107 @@
+"""One foreground owner. Ctrl-C shuts down only the processes started here."""
+
+import argparse, contextlib, os, signal, socket, subprocess, sys, time
+from blackbox.protocol import ROOT, WORK
+from blackbox.build import frozen
+
+
+def stop(proc):
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=12)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+@contextlib.contextmanager
+def launch(uid=None, database=None):
+    commands = {4300: ["uvicorn", "blackbox.workspace:create_app", "--factory", "--port", "4300"]}
+    if database:
+        commands.update(
+            {
+                4210: [
+                    "http.server",
+                    "4210",
+                    "--directory",
+                    "reference-app/ui/dist",
+                    "--bind",
+                    "127.0.0.1",
+                ],
+                8010: ["uvicorn", "meridian:create_app", "--factory", "--port", "8010"],
+            }
+        )
+    if uid:
+        frozen(WORK, uid)
+        commands.update(
+            {
+                4400: [
+                    "http.server",
+                    "4400",
+                    "--directory",
+                    "reference-app/ui/dist",
+                    "--bind",
+                    "127.0.0.1",
+                ],
+                8400: ["uvicorn", "evaluation.bridge:create_app", "--factory", "--port", "8400"],
+            }
+        )
+    for port in commands:
+        with socket.socket() as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", port))
+    with contextlib.ExitStack() as stack:
+        procs = {}
+        for port, cmd in commands.items():
+            env = {k: os.environ[k] for k in ("PATH", "PYTHONPATH", "HOME") if k in os.environ}
+            if port == 4300 and "OPENAI_API_KEY" in os.environ:
+                env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
+            if port == 8010:
+                env["MERIDIAN_DB"] = str(database)
+            if port == 8400:
+                env["BLACKBOX_EXPORT"] = uid
+            proc = procs[port] = subprocess.Popen(
+                [sys.executable, "-m", *cmd],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            stack.callback(stop, proc)
+        for port, proc in procs.items():
+            for _ in range(150):
+                if proc.poll() is not None:
+                    raise RuntimeError(f"Startup failed on {port}")
+                with socket.socket() as s:
+                    if s.connect_ex(("127.0.0.1", port)) == 0:
+                        break
+                time.sleep(0.1)
+            else:
+                raise TimeoutError(port)
+            print(f"http://127.0.0.1:{port}", flush=True)
+        yield procs
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--candidate")
+    p.add_argument(
+        "--fresh",
+        action="store_true",
+        help="Create a fresh demo database without erasing previous runs",
+    )
+    args = p.parse_args()
+    subprocess.run([str(ROOT / "bb"), "npm", "run", "build"], check=True)
+    db = WORK / ("demo-" + str(time.time_ns()) + ".sqlite" if args.fresh else "demo.sqlite")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    try:
+        with launch(args.candidate, db) as procs:
+            while all(x.poll() is None for x in procs.values()):
+                time.sleep(0.5)
+            raise RuntimeError("A project process exited")
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    main()
