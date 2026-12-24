@@ -98,6 +98,17 @@ class Run:
         )
         self.stage("created")
 
+    def configure_experiment(self, *, sampled=False, extended=False):
+        if sampled:
+            if self.meta["provider"] != "live":
+                raise ValueError("Sampled video requires a live provider")
+            self.meta.update(sampled=True, prompt_version="2-sampled")
+            self.stage("sampled")
+        if extended:
+            self.meta["extended"] = True
+            self.meta["inputs"]["brief"] = digest((BRIEF + contract(self)).encode())
+            self.stage("extended")
+
     def stage(self, state, detail=""):
         if state in {"awaiting-evidence", "credit-exhausted"}:
             self.meta.setdefault("waiting_since", time.time())

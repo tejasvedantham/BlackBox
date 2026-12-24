@@ -85,6 +85,21 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 /></label>
               }
             } @else if (live()) {
+              <label>Scenario set<select name="extended">
+                <option value="false">Pilot · 40 scenarios</option>
+                <option value="true">Extended · 150 scenarios</option>
+              </select></label>
+              <label>Recording analysis<select name="sampled">
+                <option value="true">Sampled frames and audio</option>
+                <option value="false">Hosted video reads</option>
+              </select></label>
+              <p>Use the same settings for A, B and C. Sampling can miss brief
+                changes. Hosted video requires a $17.34 reservation per read.</p>
+              @if (budget(); as b) {
+                <p>Local allowance remaining after reservations
+                  USD {{ (b.available_cents / 100).toFixed(2) }}.
+                  Provider credit is separate.</p>
+              }
               @if (arm() !== "A") {
                 <label
                   >Walkthrough<input
@@ -124,6 +139,9 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 : "Offline fixture · no AI inference"
           }}
           / Arm {{ d.meta.arm }}
+          {{ d.meta.extended ? "· Extended" : "· Pilot" }}
+          {{ d.meta.replay ? "· Archived replay" : "" }}
+          {{ d.meta.sampled ? "· Sampled" : "" }}
         </h3>
         <h1>
           {{ d.meta.title || names[d.meta.arm] }} <em>{{ d.meta.state }}</em>
@@ -407,15 +425,16 @@ class App {
   format = (v: any) => JSON.stringify(v, null, 2);
   elapsed = (m: any) =>
     Math.round(m.elapsed_seconds ?? m.updated - m.started) + "s";
+  budget = signal<any>(null);
   constructor() {
-    fetch("/api/config")
-      .then((res) => res.json())
-      .then((c) => this.liveEnabled.set(c.live));
     this.list();
     const key = location.hash.slice(1);
     if (/^[a-f0-9]{32}$/.test(key)) this.select(key);
   }
   async list() {
+    const config = await (await fetch("/api/config")).json();
+    this.liveEnabled.set(config.live);
+    this.budget.set(config.budget);
     this.runs.set(await (await fetch("/api/runs")).json());
   }
   async refresh(id: string) {

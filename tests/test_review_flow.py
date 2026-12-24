@@ -34,3 +34,22 @@ def test_review_lifecycle(tmp_path, monkeypatch):
     other = Run("A", root=tmp_path)
     assert c.delete(url).is_success
     assert c.get(url).status_code == 404 and other.path.exists()
+
+
+def test_extended_settings_offline_transport(tmp_path, monkeypatch):
+    from blackbox.protocol import BRIEF, contract, digest
+
+    monkeypatch.setattr(workspace, "WORK", tmp_path)
+    monkeypatch.setattr(workspace, "Run", lambda *a, **kw: Run(*a, **kw, root=tmp_path))
+    monkeypatch.setenv("BLACKBOX_ALLOW_LIVE", "1")
+    monkeypatch.setenv("OPENAI_API_KEY", "fake")
+    captured = []
+    monkeypatch.setattr(workspace, "schedule", lambda run: captured.append(run) or {"id": run.id})
+    c = TestClient(workspace.create_app(), headers={"X-BlackBox": "local"})
+    options = dict(arm="A", budget=2000, extended=True, sampled=True)
+    assert c.post("/api/runs", data=options).status_code == 422
+    assert c.post("/api/runs", data=dict(options, live=True, approved=True)).is_success
+    (run,) = captured
+    assert run.meta["prompt_version"] == "2-sampled" and run.meta["extended"]
+    assert run.meta["inputs"]["brief"] == digest((BRIEF + contract(run)).encode())
+    assert c.get("/api/config").json()["budget"]["available_cents"] == 2000

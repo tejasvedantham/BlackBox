@@ -15,6 +15,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
+from .budget import summary
 from .build import frozen
 from .evidence import media
 from .pipeline import pipeline, resume
@@ -92,7 +93,7 @@ def create_app():
 
     @app.get("/api/config")
     def config():
-        return {"live": os.getenv("BLACKBOX_ALLOW_LIVE") == "1"}
+        return {"live": os.getenv("BLACKBOX_ALLOW_LIVE") == "1", "budget": summary(WORK)}
 
     @app.get("/api/runs")
     def runs():
@@ -105,9 +106,13 @@ def create_app():
         local: bool = Form(False),
         title: str = Form("", max_length=64),
         budget: int = Form(0),
+        sampled: bool = Form(False),
+        extended: bool = Form(False),
         approved: bool = Form(False),
         video: UploadFile | None = None,
     ):
+        if (extended or sampled) and not live:
+            raise HTTPException(422, "Select Astra to configure this study")
         if live and (not approved or budget <= 0):
             raise HTTPException(422, "Approve remote processing and enter a budget")
         if (live and local) or bool(video) != ((live or local) and arm != "A"):
@@ -116,6 +121,7 @@ def create_app():
             if live and os.getenv("BLACKBOX_ALLOW_LIVE") != "1":
                 raise HTTPException(403, "Offline workspace")
             run = Run(arm, live, Limits(cents=budget))
+            run.configure_experiment(sampled=sampled, extended=extended)
             run.meta["title"] = title.strip()
             run.stage("configured")
             if local:

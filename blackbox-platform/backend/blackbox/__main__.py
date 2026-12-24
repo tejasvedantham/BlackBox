@@ -52,19 +52,13 @@ if args.paired_from:
 if args.sampled:
     if not args.live or args.command != "run" or args.resume:
         p.error("Select sampled mode on a new live run only")
-    run.meta.update(sampled=True, prompt_version="2-sampled")
-    run.stage("sampled")
 if args.local_ocr and not args.resume:
     run.meta.update(provider="local", model="Vision + arithmetic grid")
     run.stage("offline")
 if args.live != (run.meta["provider"] == "live"):
     p.error("Provider changed")
-if args.extended and not args.resume:
-    from .protocol import BRIEF, contract, digest
-
-    run.meta["extended"] = True
-    run.meta["inputs"]["brief"] = digest((BRIEF + contract(run)).encode())
-    run.stage("extended")
+if not args.resume:
+    run.configure_experiment(sampled=args.sampled, extended=args.extended)
 if args.batch and not args.resume:
     run.meta["batch"] = args.batch
     run.stage("budget-set")
