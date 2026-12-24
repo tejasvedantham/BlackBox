@@ -21,7 +21,7 @@ def test_recording_to_frozen_backend(tmp_path, monkeypatch):
 
     def reply(**request):
         name = json.loads(request["instructions"].split("schema: ", 1)[1])["title"]
-        prompt = request["input"][0]["content"][-1]["text"]
+        prompt = request["input"][0]["content"][-1]["text"].removesuffix("\nReturn JSON only.")
         requests.append(name)
         assert all(
             token not in prompt
