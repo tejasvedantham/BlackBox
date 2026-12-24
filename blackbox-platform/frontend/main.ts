@@ -199,8 +199,9 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 @for (k of keys(e.after); track k) {
                   @if (k !== "visible") {
                     <div class="fact">
-                      <span>{{ k }}</span
-                      ><span>{{ value(k, e.before[k]) }}</span
+                      <span>{{ k }}</span><span>{{
+                        value(k, e.before[k])
+                      }}</span
                       >→ <b>{{ value(k, e.after[k]) }}</b>
                     </div>
                   }
@@ -311,8 +312,8 @@ import { bootstrapApplication } from "@angular/platform-browser";
                   track row.field
                 ) {
                   <div class="fact">
-                    <span>{{ row.field }}</span
-                    ><span>Expected {{ row.expected }}</span
+                    <span>{{ row.field }}</span><span
+                      >Expected {{ row.expected }}</span
                     >→<b>{{ row.actual }}</b>
                   </div>
                 }
@@ -348,7 +349,11 @@ import { bootstrapApplication } from "@angular/platform-browser";
             } @else {
               <form (submit)="restart($event)">
                 @if (d.meta.state === "awaiting-evidence") {
-                  <input type="file" name="video" required />
+                  <input type="file" name="video" />
+                  <label
+                    ><input name="finish" type="checkbox" value="true" /> Finish
+                    with available evidence</label
+                  >
                 }
                 @if (d.meta.provider === "live") {
                   <label
@@ -483,10 +488,9 @@ class App {
   }
   restart(e: SubmitEvent) {
     e.preventDefault();
-    this.post(
-      "/" + this.id + "/resume",
-      new FormData(e.target as HTMLFormElement),
-    );
+    const f = new FormData(e.target as HTMLFormElement);
+    if (!(f.get("video") as File)?.size) f.delete("video");
+    this.post("/" + this.id + "/resume", f);
   }
   act(action: string) {
     this.post("/" + this.id + "/" + action);

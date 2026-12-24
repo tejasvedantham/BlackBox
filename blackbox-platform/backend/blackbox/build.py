@@ -98,7 +98,7 @@ Never hardcode example answers. Use the specification and events below as data.
             )
     run.check()
     run.meta["completed"] = time.time()
-    run.meta["elapsed_seconds"] = run.meta["completed"] - run.meta["started"]
+    run.meta["elapsed_seconds"] = run.elapsed()
     target = run.path.parent / "private" / "exports" / (run.id + ".zip")
     target.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as z:

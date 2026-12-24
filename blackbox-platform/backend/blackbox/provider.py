@@ -3,7 +3,6 @@
 import json
 import math
 import os
-import time
 
 from openai import APIError, OpenAI
 
@@ -45,10 +44,18 @@ class Astra:
         # Reserve long-context input at full model capacity plus bounded output.
         max_out = 24000
         reservation = math.ceil((1050000 * 16 + max_out * 60) / 10000)
+        if run.meta.get("remote_file"):
+            raise RuntimeError("Remote cleanup pending before another request")
         run.reserve(reservation)
         ledger = Ledger(run.path.parent, run.meta.get("batch", run.id), run.limits.cents)
-        token = ledger.hold(reservation)
-        timeout = min(600, run.limits.seconds - (time.time() - run.meta["started"]))
+        try:
+            token = ledger.hold(reservation)
+        except ValueError:
+            run.meta["reserved"] -= reservation
+            run.meta["calls"] -= 1
+            run.stage("budget-exhausted")
+            raise
+        timeout = min(600, run.limits.seconds - run.elapsed())
         if timeout <= 0:
             raise TimeoutError("Request deadline")
         parts = [dict(type="input_text", text=prompt)]
@@ -72,7 +79,7 @@ class Astra:
                 tools=tools,
                 text={"format": {"type": "json_object"}},
                 max_output_tokens=max_out,
-                timeout=min(timeout, run.limits.seconds - (time.time() - run.meta["started"])),
+                timeout=min(timeout, run.limits.seconds - run.elapsed()),
             )
             usage = response.usage
             if not usage:

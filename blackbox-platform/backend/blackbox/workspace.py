@@ -60,12 +60,12 @@ def add_recording(run, upload):
         raise HTTPException(422, "Invalid or oversized recording") from None
 
 
-def schedule(run):
+def schedule(run, finish=False):
     active.add(run.id)
 
     def execute():
         try:
-            pipeline(run, sorted(run.path.glob("source-*")))
+            pipeline(run, sorted(run.path.glob("source-*")), finish=finish)
         except Exception:
             pass  # pipeline persists terminal state, never log sensitive request bodies
         finally:
@@ -132,7 +132,12 @@ def create_app():
             return schedule(run)
 
     @app.post("/api/runs/{uid}/resume")
-    def restart(uid: str, approved: bool = Form(False), video: UploadFile | None = None):
+    def restart(
+        uid: str,
+        approved: bool = Form(False),
+        video: UploadFile | None = None,
+        finish: bool = Form(False),
+    ):
         with lock:
             folder = directory(uid)
             meta = read(folder / "manifest.json")
@@ -142,9 +147,13 @@ def create_app():
                 raise HTTPException(422, "Confirm remote processing")
             if video and (meta["arm"] != "C" or meta["state"] != "awaiting-evidence"):
                 raise HTTPException(422, "No open question")
-            run = resume(uid)
+            if meta["provider"] == "live" and os.getenv("BLACKBOX_ALLOW_LIVE") != "1":
+                raise HTTPException(403, "Offline workspace")
+            if meta["state"] == "awaiting-evidence" and not video and not finish:
+                raise HTTPException(422, "Add a clip or finish with current evidence")
+            run = resume(uid, WORK)
             add_recording(run, video)
-            return schedule(run)
+            return schedule(run, finish)
 
     @app.post("/api/runs/{uid}/cancel")
     def cancel(uid: str):

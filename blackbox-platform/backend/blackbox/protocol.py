@@ -99,6 +99,12 @@ class Run:
         self.stage("created")
 
     def stage(self, state, detail=""):
+        if state == "awaiting-evidence":
+            self.meta.setdefault("waiting_since", time.time())
+        elif "waiting_since" in self.meta:
+            self.meta["idle_seconds"] = (
+                self.meta.get("idle_seconds", 0) + time.time() - self.meta.pop("waiting_since")
+            )
         self.meta.update(state=state, updated=time.time())
         save(self.path / "manifest.json", self.meta)
         with sqlite3.connect(self.path.parent / "registry.sqlite") as db:
@@ -110,10 +116,14 @@ class Run:
                 (self.id, time.time(), state, detail),
             )
 
+    def elapsed(self):
+        until = self.meta.get("waiting_since", time.time())
+        return until - self.meta["started"] - self.meta.get("idle_seconds", 0)
+
     def check(self):
         if (self.path / "cancel").exists():
             raise InterruptedError("Run cancelled")
-        if time.time() - self.meta["started"] >= self.limits.seconds:
+        if self.elapsed() >= self.limits.seconds:
             raise TimeoutError("Time limit reached")
 
     def reserve(self, cents):
