@@ -12,7 +12,15 @@ if [ -d node_modules/@ffmpeg-installer ]; then
   done
 fi
 case "${1:-}" in
-  setup) uv sync --frozen; npm ci; uv run playwright install chromium --only-shell ;;
+  setup)
+    uv sync --frozen
+    npm ci --no-audit --no-fund
+    uv run --frozen playwright install chromium --only-shell
+    docker build -t blackbox-runtime:1 infrastructure
+    npm run build ;;
+  replay) exec uv run --frozen python infrastructure/rehearse.py ;;
+  demo) shift; exec uv run --frozen python infrastructure/launch.py "$@" ;;
+  capture) shift; npm run build; exec uv run --frozen python infrastructure/capture.py "$@" ;;
   npm) shift; exec npm "$@" ;;
   test) shift; exec uv run --frozen pytest "$@" ;;
   python) shift; exec uv run --frozen python "$@" ;;

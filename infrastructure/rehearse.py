@@ -1,0 +1,82 @@
+"""Reproduce the shipped offline pilot. Never run the exported code on the host."""
+
+from pathlib import Path
+import io, json, zipfile
+from blackbox.protocol import ROOT, WORK, digest, save
+from infrastructure.replay import verify
+
+EXPECTED = "3a6665c2271cf947f562cc61c62c58d900019cfca72d095bf6b71c5b533f6c64"
+
+
+def restore(root=WORK):
+    path = ROOT / "examples/pilot-replay.zip"
+    if digest(path.read_bytes()) != EXPECTED:
+        raise ValueError("Unexpected example checksum")
+    verify(path)
+    target = root / "private" / "exports"
+    target.mkdir(exist_ok=True, parents=True)
+    ids = []
+    with zipfile.ZipFile(path) as replay:
+        summary = json.loads(replay.read("summary.json"))
+        for arm in "ABC":
+            info = summary["arms"][arm]
+            uid = info["id"]
+            ids.append(uid)
+            folder = root / uid
+            if folder.exists():
+                if (
+                    json.loads((folder / "manifest.json").read_text()).get("output_digest")
+                    != info["digest"]
+                ):
+                    raise ValueError("Run conflict")
+                continue
+            folder.mkdir(mode=0o700)
+            blob = replay.read(arm + "/backend.zip")
+            with zipfile.ZipFile(io.BytesIO(blob)) as backend:
+                meta = json.loads(backend.read("manifest.json"))
+            stored = target / (uid + ".zip")
+            with stored.open("xb") as f:
+                f.write(blob)
+            stored.chmod(0o400)
+            events = []
+            for name in replay.namelist():
+                if not name.startswith(arm + "/"):
+                    continue
+                if name.endswith(".jsonl"):
+                    events.extend(json.loads(line) for line in replay.read(name).splitlines())
+                elif name.endswith(".json"):
+                    save(folder / Path(name).name, json.loads(replay.read(name)))
+            save(folder / "fixture-events.json", events)
+            meta.update(
+                state="frozen",
+                title=f"Pilot {arm} · replay",
+                replay=True,
+                output_digest=info["digest"],
+            )
+            save(folder / "manifest.json", meta)
+            import sqlite3
+
+            with sqlite3.connect(root / "registry.sqlite") as db:
+                db.execute(
+                    "CREATE TABLE IF NOT EXISTS events(seq INTEGER PRIMARY KEY,run TEXT,t REAL,state TEXT,detail TEXT)"
+                )
+                db.execute(
+                    "INSERT INTO events(run,t,state,detail) VALUES (?,?,?,?)",
+                    (uid, meta["updated"], "replay", "frozen synthetic example"),
+                )
+    return ids
+
+
+if __name__ == "__main__":
+    from evaluation.seal import seal
+    from evaluation.score import evaluate
+
+    seal(WORK / "private" / "pilot-v1.json")
+    ids = restore()
+    report = evaluate(ids)
+    with zipfile.ZipFile(ROOT / "examples/pilot-replay.zip") as archive:
+        counts = json.loads(archive.read("summary.json"))["arms"]
+    for k, v in report["arms"].items():
+        if v["passed"] != counts[k]["passed"]:
+            raise RuntimeError(f"Scoring drift in {k}")
+    print("Replay verified. Use ./bb demo --candidate", ids[-1])
