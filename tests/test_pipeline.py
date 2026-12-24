@@ -18,6 +18,17 @@ def test_cancel_resume_freeze(tmp_path):
     restarted = resume(r.id, tmp_path)
     target = pipeline(restarted, [])
     files, meta = frozen(tmp_path, r.id)
+    import zipfile
+
+    with zipfile.ZipFile(target) as archive:
+        assert {
+            "seed.json",
+            "seed.py",
+            "spec.json",
+            "rule-map.json",
+            "requirements.txt",
+            "openapi.json",
+        } <= set(archive.namelist())
     assert files == fixture() and not meta["spent"]
     with pytest.raises(ValueError, match="Frozen"):
         resume(r.id, tmp_path)

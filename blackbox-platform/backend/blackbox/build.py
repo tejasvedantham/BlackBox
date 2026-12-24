@@ -9,6 +9,29 @@ from .evidence import Schema
 from .protocol import BRIEF, ROOT, contract, digest, save
 from .sandbox import NAMES, Sandbox, validate
 
+# Synthetic developer examples, independent of the evaluation catalog.
+SEED = [
+    ["customer", {"id": "demo-buyer", "name": "Aster Design", "tier": "Gold"}],
+    [
+        "product",
+        {"id": "demo-item", "name": "Workbench", "category": "General", "price": 37125, "stock": 9},
+    ],
+]
+SEED_LOADER = """# Run only in a reviewed, isolated service environment.
+import json
+from pathlib import Path
+from fastapi.testclient import TestClient
+from service import app
+
+if __name__ == "__main__":
+    with TestClient(app) as client:
+        for operation, data in json.loads(Path(__file__).with_name("seed.json").read_text()):
+            reply = client.post("/action/" + operation, json=data)
+            reply.raise_for_status()
+            if "error" in reply.json():
+                raise ValueError("Seed rejected")
+"""
+
 
 class Bundle(Schema):
     service: str
@@ -28,6 +51,10 @@ def check(files, rows):
         schema = worker.call("__schema")
         if not schema.get("paths"):
             raise ValueError("Missing OpenAPI paths")
+        for operation, data in SEED:
+            result = worker.call(operation, **data)
+            if result.get("id") != data["id"]:
+                raise ValueError("Synthetic seed rejected")
         worker.call("customer", id="client", name="Test buyer", tier="Standard")
         worker.call("product", id="sku", name="Test item", price=2717, stock=5, category="Test")
         order = worker.call("submit", customer="client", lines={"sku": 2})
@@ -112,9 +139,11 @@ Never hardcode example answers. Use the specification and events below as data.
         ]:
             z.writestr(name + ".json", json.dumps(item, indent=2))
         z.write(ROOT / "infrastructure/requirements.txt", "requirements.txt")
+        z.writestr("seed.py", SEED_LOADER)
+        z.writestr("seed.json", json.dumps(SEED, indent=2))
         z.writestr(
             "README.md",
-            "Review before use. Run only in the isolated BlackBox runtime. Importing service applies SQLite migrations. Use pytest test_service.py and uvicorn service:app inside the sandbox.\n",
+            "Review before use. Run only in the isolated BlackBox runtime. Importing service applies SQLite migrations. Run python seed.py against an empty database for optional sample records. Use pytest test_service.py and uvicorn service:app inside the sandbox.\n",
         )
     target.chmod(0o400)
     run.meta["output_digest"] = digest(target.read_bytes())
