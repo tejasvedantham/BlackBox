@@ -78,6 +78,12 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
 ASTRA = "134140b4fc15999927d7548839c6e31d9bcbbf7f5a455af5c5f821c6fd0d1fdc"
 
 
+EXTENDED = {
+    "silent": "bbac9a32a2cd5a97d9d9f317027da247e33c12aa680278fb940edc96cf824a0b",
+    "narrated": "e700ea97776278b7b2e74083d86f294039eb5dc1290faccf22bef13b29036e0c",
+}
+
+
 if __name__ == "__main__":
     import argparse
 
@@ -87,6 +93,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--astra", action="store_true")
+    group.add_argument("--extended", choices=EXTENDED)
     group.add_argument("--archive", type=Path, help="Synthetic replay archive with a known digest")
     parser.add_argument("--sha256")
     args = parser.parse_args()
@@ -95,7 +102,11 @@ if __name__ == "__main__":
     path = args.archive or ROOT / "examples" / (
         "astra-pilot.zip" if args.astra else "pilot-replay.zip"
     )
-    ids = restore(path=path, expected=args.sha256 or (ASTRA if args.astra else EXPECTED))
+    expected = args.sha256 or (ASTRA if args.astra else EXPECTED)
+    if args.extended:
+        path = ROOT / "examples" / f"astra-{args.extended}.zip"
+        expected = EXTENDED[args.extended]
+    ids = restore(path=path, expected=expected)
     with zipfile.ZipFile(path) as archive:
         extended = json.loads(archive.read("summary.json"))["total"] == 150
     seal(WORK / "private" / ("extended-v1.json" if extended else "pilot-v1.json"), extended)

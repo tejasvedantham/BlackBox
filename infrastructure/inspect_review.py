@@ -1,6 +1,7 @@
 """Run the review UI against an existing scored local pilot on a transient port."""
 
 import argparse
+import json
 import os
 import socket
 import subprocess
@@ -12,6 +13,8 @@ from playwright.sync_api import expect, sync_playwright
 
 
 def inspect(uid):
+    manifest = json.loads((WORK / uid / "manifest.json").read_text())
+    total = 150 if manifest.get("extended") else 40
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -47,12 +50,12 @@ def inspect(uid):
                 page.get_by_role("button", name=name, exact=True).click()
 
             click("Results")
-            expect(page.get_by_text("Frozen comparison · 40 scenarios")).to_be_visible()
+            expect(page.get_by_text(f"Frozen comparison · {total} scenarios")).to_be_visible()
             page.locator("details summary").first.click()
             expect(page.locator(".fact").first).to_contain_text("Expected")
             page.screenshot(path=WORK / "results.png")
             click("Rules")
-            page.locator("article .chip").first.click()
+            page.locator("article .chip").last.click()
             expect(page.locator("video")).to_be_visible()
             page.wait_for_function("document.querySelector('video').currentTime>0")
             page.wait_for_timeout(200)

@@ -11,6 +11,7 @@ from blackbox.evidence import clip, media, windows
 from blackbox.protocol import WORK, digest
 from blackbox.sampling import sample
 
+from evaluation.score import verify_pair
 from infrastructure.narrate import video_digest
 
 
@@ -84,22 +85,22 @@ def compare(silent, narrated, root=WORK):
         if not clips[0] or len(clips[0]) != len(clips[1]):
             raise ValueError("Unmatched source count")
         for i, (a, b) in enumerate(zip(*clips, strict=True)):
-            for manifest, clip_path, uid in zip(meta, (a, b), uids, strict=True):
+            for manifest, clip_path in zip(meta, (a, b), strict=True):
                 key = digest(clip_path.read_bytes())
                 if key not in manifest["inputs"]:
                     raise ValueError("Recording changed after inference")
-                if i == 1 and meta[1].get("followup_from"):
-                    if (
-                        digest((root / uid / key / "events.jsonl").read_bytes())
-                        != meta[1]["followup_digest"]
-                    ):
-                        raise ValueError("Follow-up observations differ")
             if video_digest(a) != video_digest(b):
                 raise ValueError("Visual streams differ")
             if i == 0 and (has_audio(a) or not has_audio(b)):
                 raise ValueError("Expected silent then narrated input")
             if i > 0 and a.read_bytes() != b.read_bytes():
                 raise ValueError("Follow-up clips differ")
+            if i == 1 and meta[1].get("followup_from"):
+                verify_pair(
+                    (root / uids[0] / key / "events.jsonl").read_bytes(),
+                    (root / uids[1] / key / "events.jsonl").read_bytes(),
+                    meta[1]["followup_digest"],
+                )
         result[arm] = dict(
             silent=first["passed"],
             narrated=second["passed"],

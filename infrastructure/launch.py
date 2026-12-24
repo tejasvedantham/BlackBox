@@ -10,7 +10,8 @@ import sys
 import time
 
 from blackbox.build import frozen
-from blackbox.protocol import ROOT, WORK
+from blackbox.protocol import ROOT, WORK, doctor
+from blackbox.sandbox import IMAGE
 
 
 def stop(proc):
@@ -103,6 +104,24 @@ def main():
         help="Create a fresh demo database without erasing previous runs",
     )
     args = p.parse_args()
+    deps = doctor()
+    required = ["node", "ffmpeg", "ffprobe"]
+    if args.candidate:
+        required.append("docker")
+    missing = [name for name in required if deps[name] == "unavailable"]
+    if missing:
+        p.error(
+            "Unavailable dependencies: "
+            + ", ".join(missing)
+            + ". Check ./bb doctor and ./bb setup."
+        )
+    if args.candidate:
+        _, meta = frozen(WORK, args.candidate)
+        if args.extended and not meta.get("extended"):
+            p.error("The selected candidate uses the pilot protocol")
+        args.extended = bool(meta.get("extended"))
+        if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
+            p.error("Missing candidate runtime. Run ./bb setup.")
     subprocess.run([str(ROOT / "bb"), "npm", "run", "build"], check=True)
     db = WORK / (
         "demo-" + str(time.time_ns()) + ".sqlite"
