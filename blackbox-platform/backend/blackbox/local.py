@@ -64,9 +64,42 @@ def parse(items, start, end):
     )
 
 
+def inventory_counts(exe, frame):
+    """Magnify the stock columns to recover small single-character quantities."""
+    crop = frame.parent / "stock.png"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-i",
+            str(frame),
+            "-vf",
+            "crop=iw*0.31:ih*0.39:iw*0.65:ih*0.29,scale=iw*4:ih*4",
+            str(crop),
+        ],
+        timeout=20,
+        check=True,
+    )
+    items = json.loads(subprocess.check_output([str(exe), str(crop)], timeout=60))
+    header = next((item for item in items if item["text"].lower() == "available"), None)
+    if not header:
+        return {}
+    counts = sorted(
+        (item["y"], int(item["text"]))
+        for item in items
+        if item["y"] > header["y"]
+        and abs(item["x"] - header["x"]) < 0.17
+        and item["text"].isascii()
+        and item["text"].isdigit()
+    )
+    return {f"available-{i}": n for i, (_, n) in enumerate(counts)}
+
+
 def observe(run, path):
     info = media(path)
-    cache = run.path / (info["digest"] + ".ocr.json")
+    cache = run.path / (info["digest"] + ".v2.ocr.json")
     if cache.exists():
         return Events.model_validate_json(cache.read_text()).events
     exe = ROOT / ".venv" / "ocr"
@@ -117,6 +150,12 @@ def observe(run, path):
                 except ValueError:
                     continue
                 fingerprint = re.sub(r"[^a-z0-9]", "", e.after["visible"].lower())
+                if e.action == "Inspect Inventory":
+                    counts = inventory_counts(exe, frames[idx])
+                    e.after.update(counts)
+                    if not counts:
+                        e.unreadable.append("available")
+                    fingerprint += str(counts)
                 if fingerprint == previous:
                     events[-1].end_ms = end
                     continue
