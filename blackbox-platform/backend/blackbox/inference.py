@@ -157,8 +157,12 @@ discriminate alternatives. Arithmetic checks use a limited grid and never prove 
     for r in spec.rules:
         if r.conflicts:
             r.status = "contradicted"
-        if not r.evidence and (r.status == "supported" or not r.assumption.strip()):
-            raise ValueError("Unsupported claim " + r.id)
+        elif not r.evidence:
+            # Public contract statements are not empirical observations.
+            if r.status == "supported" or not r.assumption.strip():
+                r.status = "unknown"
+            if not r.assumption.strip():
+                r.assumption = "Unverified proposal without recorded evidence: " + r.effect
     if any(q.rule not in ids for q in spec.questions):
         raise ValueError("Unlinked question")
     if run.meta["arm"] != "C" or revision >= 3:

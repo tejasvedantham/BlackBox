@@ -52,3 +52,15 @@ def test_ambiguity(tmp_path):
     )
     assert infer(run, rows, model, 2).rules[0].status == "contradicted"
     assert compare(rows)["Gold"]["match_count"] == 0
+
+
+def test_contract_cannot_count_as_observed(tmp_path):
+    from blackbox.pipeline import Offline
+
+    run = Run("A", root=tmp_path)
+    proposal = Offline("A")(Spec, "")
+    proposal.rules[0].status = "supported"
+    proposal.rules[0].assumption = ""
+    rule = infer(run, [], lambda *_: proposal, 0).rules[0]
+    assert rule.status == "unknown"
+    assert rule.effect in rule.assumption
