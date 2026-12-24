@@ -38,3 +38,12 @@ The fixed negative control passed 13/40 on each pilot arm and 0/150 on each exte
 - Run `./bb python infrastructure/audit.py` to scan tracked files, verify frozen exports and check nested ZIPs for excluded material. The check compares against the configured credential in memory without displaying it.
 - Run `./bb python infrastructure/pilot.py recordings/pilot.mp4 recordings/boundary-50000.mp4 recordings/boundary-100000.mp4 --repeat 3` to repeat the recorded local experiment. Each attempt starts fresh and reuses the recorded follow-up evidence. The report records every attempt and the range of observed scores.
 - Keep the existing suite fixed. If it informs changes to the reconstruction algorithm, use new withheld scenarios for any claim of generalization.
+
+## Offline verification record
+
+- The silent pilot video is 314.92 seconds and the extended video is 967.96 seconds. Both are 1440 × 900. The two boundary clips each run for 17.12 seconds. Recordings stay in the local ignored directory.
+- Three additional fresh offline batches reproduced A 13/40, B 31/40 and C 35/40 each time. The B minus A delta was 18 and C minus B was 4 in all three. This tests deterministic repeatability on the same footage.
+- The final offline C comparison matched setup, insufficient-stock rejection, inventory after order submission, inventory after cancellation and the displayed pricing check. The negative control stopped on the tax mismatch as intended.
+- The clean local clone used cached dependencies, the prebuilt image and no key. Both UI builds, reference resets, test suite at that revision, replay verification and export audit passed. The subsequent narration-pair test uses mocked media metadata. The main checkout has 38 passing tests.
+- The installed SDK serialized upload, hosted video input, usage handling and cleanup through an in-memory HTTP transport with a dummy key. Model availability was checked earlier. No real inference request or remote recording upload was made.
+- A future paired run can use `./bb python -m evaluation.narration SILENT_REPORT NARRATED_REPORT`. Use the same A control for both reports and keep corresponding B and C videos visually identical. Use the same follow-up clips and model settings. This comparison remains unexecuted on real narration.
