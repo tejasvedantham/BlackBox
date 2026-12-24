@@ -285,3 +285,50 @@ progress {
 .run mark {
   flex-shrink: 0;
 }
+.fact {
+  display: grid;
+  grid-template-columns: 1fr 1fr 20px 1fr;
+  gap: 8px;
+  border-top: 1px solid #353c3a;
+  align-items: center;
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.fact b {
+  font-size: 15px;
+  color: #9ae6c4;
+}
+.fact span:nth-child(2) {
+  color: #b7c0be;
+}
+.chip {
+  font-size: 13px;
+  margin: 4px;
+}
+.run {
+  overflow: hidden;
+}
+aside {
+  position: sticky;
+  top: 0;
+  max-height: 100vh;
+  overflow: auto;
+}
+.event small {
+  font-variant-numeric: tabular-nums;
+}
+.event {
+  padding: 8px 12px;
+}
+.grid article:first-child {
+  scrollbar-width: thin;
+}
+@media (max-width: 900px) {
+  aside {
+    position: static;
+    max-height: 200px;
+  }
+  .grid article:first-child {
+    max-height: 240px;
+  }
+}

@@ -1,0 +1,74 @@
+"""Run the review UI against an existing scored local pilot on a transient port."""
+
+import argparse
+import os
+import socket
+import subprocess
+import sys
+import time
+
+from blackbox.protocol import WORK
+from playwright.sync_api import expect, sync_playwright
+
+
+def inspect(uid):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    proc = subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "uvicorn",
+            "blackbox.workspace:create_app",
+            "--factory",
+            "--port",
+            str(port),
+            "--log-level",
+            "warning",
+        ],
+        env={k: os.environ[k] for k in ("PATH", "PYTHONPATH")},
+    )
+    try:
+        for _ in range(100):
+            with socket.socket() as s:
+                if not s.connect_ex(("127.0.0.1", port)):
+                    break
+            time.sleep(0.05)
+        with sync_playwright() as api:
+            browser = api.chromium.launch()
+            page = browser.new_page(viewport=dict(width=1440, height=980))
+            errors = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(f"http://127.0.0.1:{port}/#{uid}")
+            page.set_default_timeout(5000)
+
+            def click(name):
+                page.get_by_role("button", name=name, exact=True).click()
+
+            click("Results")
+            expect(page.get_by_text("Frozen comparison · 40 scenarios")).to_be_visible()
+            page.locator("details summary").first.click()
+            expect(page.locator(".fact").first).to_contain_text("Expected")
+            page.screenshot(path=WORK / "results.png")
+            click("Rules")
+            page.locator("article .chip").first.click()
+            expect(page.locator("video")).to_be_visible()
+            page.wait_for_function("document.querySelector('video').currentTime>0")
+            page.wait_for_timeout(200)
+            page.screenshot(path=WORK / "evidence.png")
+            for width in (1440, 390):
+                page.set_viewport_size(dict(width=width, height=860))
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            assert not errors, errors
+            print("Results, failure inspection, recorded rule seek and layout checked")
+            browser.close()
+    finally:
+        proc.terminate()
+        proc.wait(timeout=8)
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("uid")
+    inspect(p.parse_args().uid)

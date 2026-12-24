@@ -181,7 +181,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
                   [class.chosen]="event()?.id === e.id"
                   (click)="seek(e)"
                 >
-                  {{ (e.start_ms / 1000).toFixed(1) }}s　{{ e.action }}
+                  <small>{{ timecode(e) }}</small>{{ e.action }}
                 </button>
               } @empty {
                 <p>No recorded events.</p>
@@ -196,7 +196,19 @@ import { bootstrapApplication } from "@angular/platform-browser";
               }
               @if (event(); as e) {
                 <h2>{{ e.screen }} · {{ e.action }}</h2>
-                <pre>{{ format(e) }}</pre>
+                @for (k of keys(e.after); track k) {
+                  @if (k !== "visible") {
+                    <div class="fact">
+                      <span>{{ k }}</span
+                      ><span>{{ value(k, e.before[k]) }}</span
+                      >→ <b>{{ value(k, e.after[k]) }}</b>
+                    </div>
+                  }
+                }
+                <details>
+                  <summary>Observation details</summary>
+                  <pre>{{ format(e) }}</pre>
+                </details>
               } @else {
                 <p>Select an event to inspect the state change.</p>
               }
@@ -210,7 +222,9 @@ import { bootstrapApplication } from "@angular/platform-browser";
               <h2>{{ r.predicate }} → {{ r.effect }}</h2>
               <p>{{ r.assumption }}</p>
               @for (ref of r.evidence.concat(r.conflicts); track $index) {
-                <button class="chip" (click)="link(ref)">↗ {{ ref }}</button>
+                <button class="chip" (click)="link(ref)">
+                  ↗ {{ timecode(find(ref)) }}
+                </button>
               }
               <details>
                 <summary>Alternatives and checks</summary>
@@ -263,8 +277,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
               <h2>Frozen comparison · {{ summary.total }} scenarios</h2>
               @for (arm of keys(summary.arms); track arm) {
                 <div class="bar">
-                  <span>{{ names[arm] }}</span
-                  ><progress
+                  <span>{{ names[arm] }}</span><progress
                     [value]="summary.arms[arm]"
                     [max]="summary.total"
                   ></progress
@@ -276,8 +289,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
               <h2>Arm {{ d.meta.arm }} by category</h2>
               @for (group of keys(summary.group); track group) {
                 <div class="bar">
-                  <span>{{ group }}</span
-                  ><progress
+                  <span>{{ group }}</span><progress
                     [value]="summary.group[group][0]"
                     [max]="summary.group[group][1]"
                   ></progress
@@ -294,7 +306,20 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 <summary>
                   {{ k }} · {{ summary.first_divergences[k].rule }}
                 </summary>
-                <pre>{{ format(summary.first_divergences[k]) }}</pre>
+                @for (
+                  row of diff(summary.first_divergences[k]);
+                  track row.field
+                ) {
+                  <div class="fact">
+                    <span>{{ row.field }}</span
+                    ><span>Expected {{ row.expected }}</span
+                    >→<b>{{ row.actual }}</b>
+                  </div>
+                }
+                <details>
+                  <summary>Show transaction and responses</summary>
+                  <pre>{{ format(summary.first_divergences[k]) }}</pre>
+                </details>
               </details>
             }
           } @empty {
@@ -473,6 +498,44 @@ class App {
     )
       this.create();
   }
+  value(k: string, n: any) {
+    if (n === undefined) return "—";
+    return ["subtotal", "total", "tax", "discount", "price"].includes(k) &&
+      typeof n === "number"
+      ? "$" + (n / 100).toFixed(2)
+      : String(n);
+  }
+  find(id: string) {
+    return this.detail().events.find((event: any) => event.id === id);
+  }
+  timecode(e: any) {
+    if (!e) return "Unlinked";
+    const t = Math.floor(e.start_ms / 1000);
+    return (
+      (e.source ? "Follow-up " + e.source : "Initial") +
+      " · " +
+      Math.floor(t / 60) +
+      ":" +
+      String(t % 60).padStart(2, "0")
+    );
+  }
+  diff(record: any) {
+    const rows: any[] = [];
+    const visit = (a: any, b: any, path: string) => {
+      if (a === b || rows.length >= 10) return;
+      if (a && b && typeof a === "object" && typeof b === "object") {
+        for (const k of new Set([...Object.keys(a), ...Object.keys(b)]))
+          visit(a[k], b[k], path ? path + "." + k : k);
+      } else
+        rows.push({
+          field: path || "Response",
+          expected: a === undefined ? "missing" : JSON.stringify(a),
+          actual: b === undefined ? "missing" : JSON.stringify(b),
+        });
+    };
+    visit(record.expected, record.actual, "");
+    return rows;
+  }
   link(id: string) {
     const e = this.detail().events.find((v: any) => v.id === id);
     if (e) this.seek(e);
@@ -482,7 +545,12 @@ class App {
     this.tab.set("Evidence");
     setTimeout(() => {
       const v = document.querySelector("video");
-      if (v) v.currentTime = e.start_ms / 1000;
+      document
+        .querySelector(".event.chosen")
+        ?.scrollIntoView({ block: "nearest" });
+      if (v)
+        v.currentTime =
+          (e.start_ms + Math.min(900, (e.end_ms - e.start_ms) / 2)) / 1000;
     }, 60);
   }
 }
