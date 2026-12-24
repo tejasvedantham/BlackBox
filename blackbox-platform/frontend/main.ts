@@ -60,8 +60,69 @@ import { Icon } from "./visuals";
           </button>
         }
       </div>
-      <div class="workspace"><mark class="good"></mark>Local workspace</div>
+      <button class="workspace" (click)="openSettings(settings)">
+        <mark [class.good]="liveEnabled()"></mark> API settings ·
+        {{ config()?.live ? "Live" : "Offline" }}
+      </button>
     </aside>
+    <dialog #settings aria-labelledby="settings-title" class="settings">
+      <div class="settings-title">
+        <h2 id="settings-title">API settings</h2>
+        <button aria-label="Close settings" (click)="settings.close()">
+          <bb-icon name="close" />
+        </button>
+      </div>
+      @if (config(); as c) {
+        <dl>
+          <dt>Workspace</dt>
+          <dd>{{ c.live ? "Live enabled" : "Offline demo" }}</dd>
+          <dt>OpenAI key</dt>
+          <dd>
+            {{
+              !c.live
+                ? "Ignored in demo"
+                : c.key_present
+                  ? "Configured"
+                  : "Missing"
+            }}
+          </dd>
+          <dt>Model</dt>
+          <dd>
+            <code>{{ c.model }}</code>
+          </dd>
+          <dt>Model access</dt>
+          <dd aria-live="polite">{{ access() }}</dd>
+          <dt>Local budget left</dt>
+          <dd>
+            {{ money.format(c.budget.available_cents / 100) }} of
+            {{ money.format(c.budget.limit_cents / 100) }}
+          </dd>
+        </dl>
+        <p>
+          Local estimates include pending reservations. Your OpenAI account
+          balance is separate.
+        </p>
+        @if (!liveEnabled()) {
+          <p>
+            For a new reconstruction, add <code>OPENAI_API_KEY</code> to
+            <code>.env.local</code> in the repository root. Stop the demo and
+            start <code>./bb live</code>.
+          </p>
+        } @else {
+          <p>
+            This checks the OpenAI model listing. It sends no recordings and
+            generates no tokens. Billing and inference permissions can still
+            limit a run.
+          </p>
+          <button class="new" (click)="checkAccess()" [disabled]="checking()">
+            Check model access
+          </button>
+        }
+        <button class="refresh-settings" (click)="refreshSettings()">
+          Refresh settings
+        </button>
+      }
+    </dialog>
     <main>
       <header>
         <button
@@ -131,13 +192,14 @@ import { Icon } from "./visuals";
                 #provider
                 (change)="
                   live.set(provider.value === 'live');
-                  local.set(provider.value === 'local')
+                  local.set(provider.value === 'local');
+                  extended.set(false)
                 "
               >
                 <option value="fixture">Offline fixture</option>
                 <option value="local">Local OCR · Apple Vision</option>
                 <option value="live" [disabled]="!liveEnabled()">
-                  GPT-6.3 Astra {{ liveEnabled() ? "" : "· disabled offline" }}
+                  GPT-6.3 Astra {{ liveEnabled() ? "" : "· see API settings" }}
                 </option>
               </select></label
             >
@@ -146,18 +208,13 @@ import { Icon } from "./visuals";
                 Reads a Meridian recording on this Mac. Fits pricing formulas to
                 a fixed order service. No AI calls.
               </p>
-              @if (arm() !== "A") {
-                <label
-                  >Walkthrough<input
-                    type="file"
-                    name="video"
-                    required
-                    accept=".mp4,.mov,.webm"
-                /></label>
-              }
             } @else if (live()) {
               <label
-                >Scenario set<select name="extended">
+                >Scenario set<select
+                  name="extended"
+                  #suite
+                  (change)="extended.set(suite.value === 'true')"
+                >
                   <option value="false">Pilot · 40 scenarios</option>
                   <option value="true">Extended · 150 scenarios</option>
                 </select></label
@@ -179,15 +236,7 @@ import { Icon } from "./visuals";
                   separate.
                 </p>
               }
-              @if (arm() !== "A") {
-                <label
-                  >Walkthrough<input
-                    name="video"
-                    type="file"
-                    accept=".mp4,.mov,.webm"
-                    required
-                /></label>
-              }
+
               <label
                 >Budget in US cents<input
                   type="number"
@@ -204,6 +253,29 @@ import { Icon } from "./visuals";
                 Uses a fixed test service with incomplete pricing. No uploads or
                 AI calls. The score checks the evaluator only.
               </p>
+            }
+            @if ((local() || live()) && arm() !== "A") {
+              @if (!extended()) {
+                <label
+                  ><input
+                    type="checkbox"
+                    name="sample"
+                    value="true"
+                    [checked]="sample()"
+                    (change)="sample.set(!sample())"
+                  />
+                  Use the included Meridian pilot recording</label
+                >
+              }
+              @if (extended() || !sample()) {
+                <label
+                  >Walkthrough<input
+                    type="file"
+                    name="video"
+                    required
+                    accept=".mp4,.mov,.webm"
+                /></label>
+              }
             }
             <button class="new" [disabled]="busy()">Start run　→</button>
           </article>
@@ -628,6 +700,40 @@ class App {
   local = signal(false);
   live = signal(false);
   liveEnabled = signal(false);
+  extended = signal(false);
+  sample = signal(true);
+  config = signal<any>(null);
+  access = signal("Not checked");
+  checking = signal(false);
+  openSettings(dialog: HTMLDialogElement) {
+    this.drawer.set(false);
+    dialog.showModal();
+    this.refreshSettings();
+  }
+  async refreshSettings() {
+    this.access.set("Not checked");
+    const config = await (await fetch("/api/config")).json();
+    this.config.set(config);
+    this.liveEnabled.set(config.live && config.key_present);
+    this.budget.set(config.budget);
+    return config;
+  }
+  async checkAccess() {
+    this.checking.set(true);
+    this.access.set("Checking…");
+    try {
+      const res = await fetch("/api/config/check", {
+        method: "POST",
+        headers: { "X-BlackBox": "local" },
+      });
+      const data = await res.json();
+      this.access.set(data.status || data.detail || "Check failed");
+    } catch {
+      this.access.set("Check failed. Is the server running?");
+    } finally {
+      this.checking.set(false);
+    }
+  }
   error = signal("");
   busy = signal(false);
   log = signal<string[]>([]);
@@ -643,14 +749,13 @@ class App {
     (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
   budget = signal<any>(null);
   constructor() {
-    this.list();
-    const key = location.hash.slice(1);
-    if (/^[a-f0-9]{32}$/.test(key)) this.select(key);
+    this.list().then(() => {
+      const key = location.hash.slice(1) || this.config()?.candidate;
+      if (/^[a-f0-9]{32}$/.test(key)) this.select(key);
+    });
   }
   async list() {
-    const config = await (await fetch("/api/config")).json();
-    this.liveEnabled.set(config.live);
-    this.budget.set(config.budget);
+    await this.refreshSettings();
     this.runs.set(await (await fetch("/api/runs")).json());
   }
   async refresh(id: string) {
@@ -692,6 +797,7 @@ class App {
     this.stream?.close();
     this.id = "";
     location.hash = "";
+    this.extended.set(false);
     this.live.set(false);
     this.local.set(false);
     this.error.set("");

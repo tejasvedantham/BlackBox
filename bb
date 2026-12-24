@@ -19,7 +19,16 @@ case "${1:-}" in
     docker build -t blackbox-runtime:1 infrastructure
     npm run build ;;
   replay) shift; exec uv run --frozen python infrastructure/rehearse.py "$@" ;;
-  demo) shift; exec uv run --frozen python infrastructure/launch.py "$@" ;;
+  demo)
+    shift
+    export BLACKBOX_OFFLINE=1 BLACKBOX_ALLOW_LIVE=0
+    unset OPENAI_API_KEY
+    if [ "$#" -eq 0 ]; then set -- --pilot --fresh; fi
+    exec uv run --frozen python infrastructure/launch.py "$@" ;;
+  live)
+    shift
+    export BLACKBOX_OFFLINE=0 BLACKBOX_ALLOW_LIVE=1
+    exec uv run --frozen python infrastructure/launch.py "$@" ;;
   capture) shift; npm run build; exec uv run --frozen python infrastructure/capture.py "$@" ;;
   npm) shift; exec npm "$@" ;;
   test) shift; exec uv run --frozen pytest "$@" ;;

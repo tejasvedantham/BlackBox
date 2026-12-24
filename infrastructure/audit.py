@@ -40,6 +40,12 @@ def audit():
     secret = key().encode()
     files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
     for name in filter(bool, files):
+        if name == ".env.example":
+            if [
+                line for line in (ROOT / name).read_text().splitlines() if not line.startswith("#")
+            ] != ["OPENAI_API_KEY="]:
+                raise RuntimeError("The credential template must be empty")
+            continue
         if name.startswith((".env", "recordings/", "reconstruction-workspace/")):
             raise RuntimeError("Private file tracked")
         if secret and secret in (ROOT / name).read_bytes():

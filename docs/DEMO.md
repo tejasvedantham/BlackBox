@@ -10,7 +10,7 @@ Run from the repository root. `./bb` selects Homebrew Node 24 when available, ad
 | Meridian UI and API | 4210, 8010 |
 | Optional frozen candidate UI and transport | 4400, 8400 |
 
-Use `./bb demo` for the pilot service or `./bb demo --extended` for the larger reference app. Use `--fresh` to start a separate empty reference ledger without removing existing files. Each candidate has a new temporary database when the demo starts. Never run captures or automated comparisons while the corresponding ports are occupied. The launcher checks ports before starting services and only terminates its own children.
+Follow the [quickstart](../README.md#quickstart) for setup. Run `./bb demo` to open the scored pilot with all three services. Use `./bb demo --fresh` for the reference app and review workspace alone, or `./bb demo --extended` for the larger reference app. Use `./bb live` for new hosted investigations. The demo ignores keys and disables hosted requests. Use `--fresh` to start a separate empty reference ledger without removing existing files. Each candidate has a new temporary database when the demo starts. Never run captures or automated comparisons while the corresponding ports are occupied. The launcher checks ports before starting services and only terminates its own children.
 
 The synthetic actors on the extended version are selectable demo roles. This is a local test harness without production authentication. Use synthetic data only.
 
@@ -50,7 +50,7 @@ The captures use dedicated synthetic browser contexts. The default walkthrough h
 ./bb capture --extended --record
 ```
 
-Open the review workspace, select **Local OCR**, choose B or C and select `recordings/pilot.mp4`. Alternatively run the following commands and note the run IDs printed on the first line of each.
+Open the review workspace, select **Local OCR**, choose B or C and use the included sample or uncheck it to select your own `recordings/pilot.mp4`. Alternatively run the following commands and note the run IDs printed on the first line of each.
 
 ```sh
 ./bb run --arm A --local-ocr
@@ -95,9 +95,11 @@ uv run --offline ruff check .
 
 ## Live tests within the project allowance
 
+For the dashboard, [configure your local key](../README.md#2-run-a-new-investigation) and use `./bb live`. To use the CLI directly after an offline session, run `unset BLACKBOX_OFFLINE` first. The launcher switches apply only to their own command.
+
 Run `./bb budget` to see how much of the $20 local ceiling remains across all batches, including outstanding reservations. This estimate rounds each request up to cents and ignores cache discounts. It can exceed the provider bill. Keep the same workspace and avoid spending this key elsewhere. A separate checkout cannot see this local ledger.
 
-For a new live experiment set `BLACKBOX_ALLOW_LIVE=1` for that command, use `./bb run --live --budget-cents 2000 --batch application --arm A`, then use B and C with `--video recordings/pilot.mp4 --approve-upload`. For follow-ups use `--live --resume RUN_ID --video PATH --approve-upload`. To freeze with current evidence use `--live --resume RUN_ID --finish --approve-upload`. A resume reuses the original budget and settings.
+For a new live experiment set `BLACKBOX_ALLOW_LIVE=1` for that command, use `./bb run --live --budget-cents 2000 --batch application --arm A`, then use B and C with `--video examples/samples/pilot.mp4 --approve-upload`. For follow-ups use `--live --resume RUN_ID --video PATH --approve-upload`. To freeze with current evidence use `--live --resume RUN_ID --finish --approve-upload`. A resume reuses the original budget and settings.
 
 Hosted video reserves $17.34 for each request until usage returns. For tighter budgets select `--sampled` on all three new runs. This mode sends at most 64 time-labeled stills per pass plus any audio, and can miss brief changes. It does not invoke hosted video reads. Never mix the two protocols in one score. Text requests reserve against prompt bytes plus framing and the output limit. A budget rejection can indicate another active request still holds funds. Check the ledger before resuming. Do not reset the ledger to bypass the cap.
 

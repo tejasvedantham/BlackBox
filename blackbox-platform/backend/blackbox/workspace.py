@@ -17,10 +17,11 @@ from fastapi.staticfiles import StaticFiles
 
 from .budget import summary
 from .build import frozen
+from .credentials import key
 from .diagrams import inspect_backend
 from .evidence import media
 from .pipeline import pipeline, resume
-from .protocol import ROOT, WORK, Limits, Run
+from .protocol import MODEL, ROOT, WORK, Limits, Run
 
 pool = ThreadPoolExecutor(1)
 lock = threading.Lock()
@@ -101,7 +102,42 @@ def create_app():
 
     @app.get("/api/config")
     def config():
-        return {"live": os.getenv("BLACKBOX_ALLOW_LIVE") == "1", "budget": summary(WORK)}
+        enabled = os.getenv("BLACKBOX_ALLOW_LIVE") == "1" and os.getenv("BLACKBOX_OFFLINE") != "1"
+        return {
+            "live": enabled,
+            "key_present": bool(key()) if enabled else None,
+            "model": MODEL,
+            "candidate": os.getenv("BLACKBOX_CANDIDATE", ""),
+            "budget": summary(WORK),
+        }
+
+    @app.post("/api/config/check")
+    def check_model():
+        from openai import (
+            APIError,
+            AuthenticationError,
+            NotFoundError,
+            OpenAI,
+            PermissionDeniedError,
+        )
+
+        if not config()["live"]:
+            raise HTTPException(403, "Start ./bb live to check access.")
+        credential = key()
+        if not credential:
+            raise HTTPException(422, "Add OPENAI_API_KEY to .env.local.")
+        try:
+            with OpenAI(
+                api_key=credential, base_url="https://api.openai.com/v1", timeout=10, max_retries=0
+            ) as client:
+                client.models.retrieve(MODEL)
+            return {"status": "Available to this key"}
+        except AuthenticationError:
+            return {"status": "Key rejected. Check your credentials."}
+        except (NotFoundError, PermissionDeniedError):
+            return {"status": "Model unavailable or access denied"}
+        except (APIError, ValueError):
+            return {"status": "Could not verify access. Try again later."}
 
     @app.get("/api/runs")
     def runs():
@@ -116,6 +152,7 @@ def create_app():
         budget: int = Form(0),
         sampled: bool = Form(False),
         extended: bool = Form(False),
+        sample: bool = Form(False),
         approved: bool = Form(False),
         video: UploadFile | None = None,
     ):
@@ -123,7 +160,9 @@ def create_app():
             raise HTTPException(422, "Select Astra to configure this study")
         if live and (not approved or budget <= 0):
             raise HTTPException(422, "Approve remote processing and enter a budget")
-        if (live and local) or bool(video) != ((live or local) and arm != "A"):
+        if sample and (video or extended or not (live or local) or arm == "A"):
+            raise HTTPException(422, "Choose the pilot sample or a custom walkthrough")
+        if (live and local) or bool(video or sample) != ((live or local) and arm != "A"):
             raise HTTPException(422, "Select a single provider and supply video for B or C")
         try:
             if live and os.getenv("BLACKBOX_ALLOW_LIVE") != "1":
@@ -138,7 +177,11 @@ def create_app():
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         try:
-            add_recording(run, video)
+            if sample:
+                with (ROOT / "examples/samples/pilot.mp4").open("rb") as clip:
+                    add_recording(run, UploadFile(clip, filename="pilot.mp4"))
+            else:
+                add_recording(run, video)
         except HTTPException:
             run.stage("failed", "Recording invalid")
             raise

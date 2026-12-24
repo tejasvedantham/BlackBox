@@ -66,7 +66,13 @@ def launch(uid=None, database=None, extended=False):
             env = {k: os.environ[k] for k in ("PATH", "PYTHONPATH", "HOME") if k in os.environ}
             if port == 4300:
                 env["BLACKBOX_ALLOW_LIVE"] = os.getenv("BLACKBOX_ALLOW_LIVE", "0")
-            if port == 4300 and "OPENAI_API_KEY" in os.environ:
+                env["BLACKBOX_OFFLINE"] = os.getenv("BLACKBOX_OFFLINE", "0")
+                env["BLACKBOX_CANDIDATE"] = uid or ""
+            if (
+                port == 4300
+                and env["BLACKBOX_ALLOW_LIVE"] == "1"
+                and "OPENAI_API_KEY" in os.environ
+            ):
                 env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
             if port == 8010:
                 env["MERIDIAN_DB"] = str(database)
@@ -94,8 +100,24 @@ def launch(uid=None, database=None, extended=False):
         yield procs
 
 
+def pilot():
+    from infrastructure.rehearse import ASTRA, restore
+
+    ids = restore(path=ROOT / "examples/astra-pilot.zip", expected=ASTRA)
+    report = WORK / "private" / ("score-" + "-".join(ids) + ".json")
+    if not report.exists():
+        from evaluation.score import evaluate
+        from evaluation.seal import seal
+
+        print("Scoring the saved pilot in Docker. First launch may take a few minutes.", flush=True)
+        seal(WORK / "private" / "pilot-v1.json", False)
+        evaluate(ids)
+    return ids[-1]
+
+
 def main():
     p = argparse.ArgumentParser()
+    p.add_argument("--pilot", action="store_true")
     p.add_argument("--candidate")
     p.add_argument("--extended", action="store_true")
     p.add_argument(
@@ -106,7 +128,7 @@ def main():
     args = p.parse_args()
     deps = doctor()
     required = ["node", "ffmpeg", "ffprobe"]
-    if args.candidate:
+    if args.candidate or args.pilot:
         required.append("docker")
     missing = [name for name in required if deps[name] == "unavailable"]
     if missing:
@@ -115,13 +137,17 @@ def main():
             + ", ".join(missing)
             + ". Check ./bb doctor and ./bb setup."
         )
+    if args.pilot or args.candidate or os.getenv("BLACKBOX_ALLOW_LIVE") == "1":
+        if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
+            p.error("Start Docker and run ./bb setup to install the candidate runtime.")
+    if args.pilot:
+        args.candidate = pilot()
     if args.candidate:
         _, meta = frozen(WORK, args.candidate)
         if args.extended and not meta.get("extended"):
             p.error("The selected candidate uses the pilot protocol")
         args.extended = bool(meta.get("extended"))
-        if subprocess.run(["docker", "image", "inspect", IMAGE], capture_output=True).returncode:
-            p.error("Missing candidate runtime. Run ./bb setup.")
+
     subprocess.run([str(ROOT / "bb"), "npm", "run", "build"], check=True)
     db = WORK / (
         "demo-" + str(time.time_ns()) + ".sqlite"
@@ -131,6 +157,13 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         with launch(args.candidate, db, args.extended) as procs:
+            print("\nOpen BlackBox at http://127.0.0.1:4300", flush=True)
+            if args.candidate:
+                print(
+                    "Original http://127.0.0.1:4210   Candidate http://127.0.0.1:4400", flush=True
+                )
+            else:
+                print("Open API settings to check the key and model before running.", flush=True)
             while all(x.poll() is None for x in procs.values()):
                 time.sleep(0.5)
             raise RuntimeError("A project process exited")

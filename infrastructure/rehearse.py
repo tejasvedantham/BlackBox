@@ -64,7 +64,24 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
                     source += 1
                 elif name.endswith(".json"):
                     save(folder / Path(name).name, json.loads(replay.read(name)))
-            save(folder / "fixture-events.json", events)
+            # Only attach recordings that match the archived evidence exactly.
+            # The review API reads events directly from the clip folders in this case.
+            samples = [
+                ROOT / "examples/samples" / name
+                for name in ("pilot.mp4", "basket-study.mp4", "boundary-100000.mp4")
+            ][:source]
+            if (
+                expected == ASTRA
+                and source
+                and all(
+                    p.is_file() and (folder / digest(p.read_bytes()) / "events.jsonl").exists()
+                    for p in samples
+                )
+            ):
+                for index, sample in enumerate(samples):
+                    (folder / f"source-{index}.mp4").write_bytes(sample.read_bytes())
+            else:
+                save(folder / "fixture-events.json", events)
             meta.update(
                 state="frozen",
                 title=f"{'Extended' if meta.get('extended') else 'Pilot'} {arm} · replay",
