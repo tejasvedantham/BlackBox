@@ -1,0 +1,15 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+node_modules/
+.angular/
+dist/
+recordings/
+reconstruction-workspace/
+*.sqlite
+*.sqlite3
+*.db
