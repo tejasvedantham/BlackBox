@@ -30,6 +30,19 @@ def evaluate_one(files, case, expected):
     return None
 
 
+def verify_pair(source, paired, fingerprint):
+    # The copy must be byte-identical to the original digest. Re-reading
+    # typed cache entries may sort nested object keys in the source log.
+    if digest(paired) != fingerprint:
+        raise ValueError("Mismatched paired digest")
+
+    def canonical(payload):
+        return [json.dumps(json.loads(line), sort_keys=True) for line in payload.splitlines()]
+
+    if canonical(source) != canonical(paired):
+        raise ValueError("Mismatched paired observations")
+
+
 def evaluate(ids, root=WORK):
     arms = [frozen(root, idx) for idx in ids]
     extended = bool(arms[0][1].get("extended"))
@@ -64,13 +77,12 @@ def evaluate(ids, root=WORK):
     if origin := manifests[2].get("paired_from"):
         if origin != ids[1]:
             raise ValueError("Mismatched paired B run")
-        for uid in ids[1:]:
-            initial = next(iter(set(manifests[1]["inputs"]) - {"brief"}))
-            if (
-                digest((root / uid / initial / "events.jsonl").read_bytes())
-                != manifests[2]["paired_digest"]
-            ):
-                raise ValueError("Mismatched paired observations")
+        initial = next(iter(set(manifests[1]["inputs"]) - {"brief"}))
+        verify_pair(
+            (root / ids[1] / initial / "events.jsonl").read_bytes(),
+            (root / ids[2] / initial / "events.jsonl").read_bytes(),
+            manifests[2]["paired_digest"],
+        )
     subprocess.run(["docker", "image", "inspect", IMAGE], stdout=subprocess.DEVNULL, check=True)
     report = {"provider": arms[0][1]["provider"], "denominator": len(suite["cases"]), "arms": {}}
     previous = None
