@@ -1,0 +1,187 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f4f5f6;
+  color: #192c30;
+  font: 15px system-ui;
+}
+header,
+main,
+.heading,
+.stats,
+.split,
+.line,
+form {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+header {
+  background: #112c30;
+  color: white;
+  padding: 20px 4%;
+}
+strong {
+  font-size: 21px;
+  margin-right: 38px;
+}
+small,
+header span {
+  color: #597274;
+  font-size: 14px;
+}
+header small,
+header span {
+  color: #b8cfcd;
+}
+header small,
+.line b,
+.line input {
+  margin-left: auto;
+}
+main {
+  margin: 32px auto;
+  width: 92%;
+  max-width: 1440px;
+  align-items: flex-start;
+}
+nav {
+  display: grid;
+  width: 174px;
+  gap: 6px;
+  padding-top: 16px;
+}
+button,
+input,
+select {
+  font: inherit;
+  padding: 10px 14px;
+  border-radius: 7px;
+  border: 1px solid #d6dfdf;
+  background: white;
+  color: inherit;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  font-weight: 550;
+}
+nav button {
+  text-align: left;
+  background: none;
+  border: none;
+}
+.current,
+button:hover,
+em,
+p {
+  background: #daeee7;
+  color: #125850;
+}
+.primary {
+  background: #137663;
+  color: white;
+}
+.primary:hover {
+  background: #15594f;
+}
+button:disabled {
+  opacity: 0.45;
+}
+section {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.heading,
+.line {
+  justify-content: space-between;
+}
+article,
+table,
+form {
+  background: white;
+  border: 1px solid #dde5e5;
+  border-radius: 12px;
+  overflow: hidden;
+}
+article,
+form {
+  padding: 22px;
+  flex: 1;
+}
+form {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+input {
+  width: 145px;
+}
+.stats article b {
+  display: block;
+  margin-top: 8px;
+  font-size: 26px;
+}
+table {
+  width: 100%;
+  margin-top: 20px;
+  text-align: left;
+  border-spacing: 0;
+}
+td,
+th,
+.line {
+  padding: 16px;
+  border-bottom: 1px solid #eef1f1;
+  text-transform: capitalize;
+}
+th {
+  color: #667679;
+  background: #fafbfc;
+}
+p,
+em {
+  padding: 10px;
+  border-radius: 8px;
+  font-style: normal;
+}
+h1 {
+  font-size: 30px;
+}
+h2 {
+  font-size: 18px;
+  margin: 12px 0 24px;
+}
+.split {
+  align-items: flex-start;
+}
+.split article:first-child {
+  flex: 2;
+}
+label select {
+  display: block;
+  width: 100%;
+  margin: 10px 0 32px;
+}
+.line input {
+  width: 95px;
+}
+.split button {
+  width: 100%;
+  margin-top: 22px;
+}
+@media (max-width: 850px) {
+  main,
+  .split,
+  .stats {
+    display: block;
+  }
+  nav {
+    display: flex;
+  }
+  header span {
+    display: none;
+  }
+}

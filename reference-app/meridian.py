@@ -123,7 +123,7 @@ def create_app():
     store = Store(os.getenv("MERIDIAN_DB", DEFAULT))
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["http://127.0.0.1:4200", "http://localhost:4200"],
+        allow_origins=["http://127.0.0.1:4210", "http://127.0.0.1:4200", "http://localhost:4200"],
         allow_methods=["POST"],
         allow_headers=["Content-Type"],
     )
