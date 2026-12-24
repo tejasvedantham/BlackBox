@@ -97,3 +97,12 @@ def test_hosted(tmp_path, monkeypatch):
         assert ask(Events, "test", path).events[0] == event()
     assert removed == ["tmp"] and len(calls) == 1 and run.meta["spent"] == 2
     assert calls[0]["input"][0]["content"][0]["file_id"] == "tmp"
+
+
+def test_checkpoint_product_and_missing_text():
+    from evaluation.evidence_check import matches
+
+    mark = {"action": "Inspect restored stock", "value": "12"}
+    assert not matches(mark, {"available-0": 7, "available-1": 12})
+    assert matches(mark, {"available-0": 12})
+    assert not matches({"value": "Saved example"}, {})

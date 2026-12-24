@@ -36,6 +36,17 @@ def normalized(value):
     return re.sub("[^a-z0-9]", "", value.lower())
 
 
+def matches(mark, after):
+    value = mark["value"]
+    if value.startswith("$") and "total" in after:
+        return value == f"${after['total'] / 100:,.2f}"
+    if value.isdigit():
+        # A matching count on a different product is not a recovery.
+        target = "available-1" if mark["action"] == "Inspect remaining lamps" else "available-0"
+        return str(after.get(target)) == value
+    return normalized(value) in normalized(str(after.get("visible", "")))
+
+
 def check(folder, marks):
     source = next(folder.glob("source-0.*"))
     info = media(source)
@@ -64,16 +75,7 @@ def check(folder, marks):
         ]
         matching = []
         for row in actions:
-            after = row["after"]
-            if mark["value"].startswith("$") and "total" in after:
-                ok = mark["value"] == f"${after['total'] / 100:,.2f}"
-            elif mark["value"].isdigit():
-                ok = mark["value"] in [
-                    str(v) for k, v in after.items() if k.startswith("available-")
-                ]
-            else:
-                ok = normalized(mark["value"]) in normalized(after["visible"])
-            if ok:
+            if matches(mark, row["after"]):
                 matching.append(row["id"])
         results.append(
             {

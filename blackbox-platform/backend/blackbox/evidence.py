@@ -137,7 +137,11 @@ def extract(run, path, ask):
     save(folder / "screens.json", screen_rows)
     rows = []
 
+    # Keep optional reinspections from exhausting the build budget on long videos.
+    rechecks = 0
+
     def scan(start, end, focus=False):
+        nonlocal rechecks
         run.check()
         with tempfile.TemporaryDirectory(dir=run.path) as tmp:
             part = path
@@ -146,15 +150,28 @@ def extract(run, path, ask):
                 clip(path, start, end, part)
             prompt = (
                 ("Inspect closely at high frame rate. " if focus else "")
-                + "List visible user actions and state changes. Milliseconds relative to this clip. Use integer cents for monetary values with keys subtotal,price,total,tax,discount. Prefer tier,customer,category and quantity when visible. Omit unreadable values and name them in unreadable. No explanations."
+                + """List visible actions and changes in displayed state, including the initial screen.
+Use the destination heading as screen. Use clip-relative millisecond intervals, at most
+"""
+                + str(end - start)
+                + """ ms. Include each visible recalculation. Name actions by their result,
+such as Inspect <screen>, Saved <name>, Quote <tier>, Order confirmed, Order cancelled,
+or the exact rejection message. Use integer cents for subtotal, price, total, tax and discount.
+Use tier, customer, category and quantity when visible. In after.visible transcribe relevant
+displayed messages and state verbatim. For inventory include available-0, available-1, etc.
+in displayed row order as integer counts. Omit unreadable values and name them in unreadable.
+No hypotheses or explanations."""
             )
             batch = ask(Events, prompt, part)
             for e in batch.events:
                 if e.end_ms > end - start:
                     raise ValueError("Evidence outside clip")
-                if not focus and (
-                    e.unreadable or (e.end_ms - e.start_ms < 500 and "total" in e.after)
+                if (
+                    not focus
+                    and rechecks < 2
+                    and (e.unreadable or (e.end_ms - e.start_ms < 500 and "total" in e.after))
                 ):
+                    rechecks += 1
                     scan(
                         max(start, start + e.start_ms - 1500),
                         min(end, start + e.end_ms + 1500),
