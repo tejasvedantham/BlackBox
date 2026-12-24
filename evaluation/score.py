@@ -1,0 +1,98 @@
+"""Host-side scoring. Send only the next public action to a fresh service per case."""
+
+import argparse, json, subprocess
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from blackbox.protocol import WORK, save, digest
+from blackbox.build import frozen
+from blackbox.sandbox import Sandbox, IMAGE
+
+PILOT_DIGEST = "81d895981cf2297c0c39f1265df37b84c2e131a0e8a1e8177ee14dc999003dbf"
+
+
+def evaluate_one(files, case, expected):
+    from .seal import trace
+
+    try:
+        with Sandbox(files, seconds=25) as container:
+            actual = trace(container.call, case["steps"])
+        for i, (a, b) in enumerate(zip(actual, expected, strict=True)):
+            if a != b:
+                return dict(
+                    step=i, actions=case["steps"][: i + 1], expected=b, actual=a, rule=case["rule"]
+                )
+    except (TimeoutError, RuntimeError, ValueError, TypeError, KeyError, BrokenPipeError) as ex:
+        return {"error": type(ex).__name__, "rule": case["rule"]}
+    return None
+
+
+def evaluate(ids, root=WORK):
+    path = root / "private" / "pilot-v1.json"
+    if digest(path.read_bytes()) != PILOT_DIGEST:
+        raise ValueError("Wrong pilot seal")
+    suite = json.loads(path.read_text())
+    arms = [frozen(root, idx) for idx in ids]
+    if [m["arm"] for _, m in arms] != list("ABC"):
+        raise ValueError("Require frozen A, B and C in order")
+    if (
+        len(
+            {
+                json.dumps(
+                    [m[k] for k in ("provider", "model", "prompt_version", "limits", "lock")]
+                )
+                for _, m in arms
+            }
+        )
+        != 1
+    ):
+        raise ValueError("Experiment settings differ")
+    subprocess.run(["docker", "image", "inspect", IMAGE], stdout=subprocess.DEVNULL, check=True)
+    report = {"provider": arms[0][1]["provider"], "denominator": len(suite["cases"]), "arms": {}}
+    previous = None
+    for files, meta in arms:
+        with ThreadPoolExecutor(3) as pool:
+            results = list(
+                pool.map(
+                    lambda c: evaluate_one(files, c, suite["expected"][c["id"]]), suite["cases"]
+                )
+            )
+        failures = {c["id"]: res for c, res in zip(suite["cases"], results) if res}
+        passes = {c["id"] for c in suite["cases"]} - failures.keys()
+        summary = {}
+        for field in ["group", "visibility"]:
+            totals = Counter(c[field] for c in suite["cases"])
+            scores = Counter(c[field] for c in suite["cases"] if c["id"] in passes)
+            summary[field] = {k: [scores[k], v] for k, v in totals.items()}
+        spec = json.loads((root / meta["id"] / f"spec-{meta['revision']}.json").read_text())
+        summary.update(
+            id=meta["id"],
+            passed=len(passes),
+            first_divergences=failures,
+            unknown=[r["id"] for r in spec["rules"] if r["status"] == "unknown"],
+            estimated_cents=meta["spent"],
+            elapsed=meta["elapsed_seconds"],
+            followups=meta["revision"],
+            usage=meta.get("usage", []),
+        )
+        if previous is not None:
+            summary.update(
+                delta=len(passes) - len(previous),
+                regressions=sorted(previous - passes),
+                improvements=sorted(passes - previous),
+            )
+        previous = passes
+        report["arms"][meta["arm"]] = summary
+        print(meta["provider"], meta["arm"], len(passes), "/", report["denominator"], flush=True)
+    report["gate"] = (
+        "fixture only"
+        if report["provider"] != "live"
+        else report["arms"]["C"]["passed"] >= max(30, report["arms"]["A"]["passed"] + 4)
+    )
+    save(root / "private" / ("score-" + "-".join(ids) + ".json"), report)
+    return report
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("ids", nargs=3)
+    evaluate(p.parse_args().ids)

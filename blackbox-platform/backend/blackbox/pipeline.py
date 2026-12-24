@@ -1,0 +1,164 @@
+import json, subprocess
+from pathlib import Path
+from .protocol import Run, WORK, Limits, save
+from .provider import Astra
+from .evidence import extract, media, Events
+from .inference import infer, Spec, Entity, Rule, Question, Transition
+from .build import generate, fixture, Bundle
+
+
+class Offline:
+    """Fixed development observations, never presented as video-derived."""
+
+    def __init__(self, arm):
+        self.arm = arm
+
+    def __call__(self, cls, prompt):
+        if cls is Spec:
+            return Spec(
+                entities=[
+                    Entity(
+                        name=n,
+                        fields={"id": "string"},
+                        relationships=rels,
+                        ambiguous_joins=[],
+                        evidence=[],
+                    )
+                    for n, rels in [("Customer", ["Order"]), ("Product", ["Order"]), ("Order", [])]
+                ],
+                rules=[
+                    Rule(
+                        id="discount",
+                        scope="Order",
+                        predicate="All tiers",
+                        effect="No discount",
+                        evidence=[],
+                        conflicts=[],
+                        alternatives=["Tier-specific rates"],
+                        status="unknown",
+                        assumption="Zero rate for offline plumbing only",
+                        verify=["Change customer tier"],
+                    )
+                ],
+                questions=[
+                    Question(
+                        rule="discount",
+                        instructions="Compare two customer tiers at the same quantity.",
+                        separates=2,
+                        effort=1,
+                    )
+                ],
+                transitions=[
+                    Transition(
+                        entity="Order",
+                        action="cancel",
+                        preconditions=["Confirmed"],
+                        outcome="Cancelled",
+                        effects=["Release stock"],
+                        counterexamples=[],
+                        evidence=[],
+                    )
+                ],
+            )
+        if cls is Bundle:
+            f = fixture()
+            return Bundle(
+                service=f["service.py"],
+                tests=f["test_service.py"],
+                mapping={"discount": "dispatch"},
+            )
+        raise ValueError("Offline fixtures do not analyze video")
+
+
+def pipeline(run, paths, finish=False):
+    try:
+        arm = run.meta["arm"]
+        live = run.meta["provider"] == "live"
+        if arm == "A" and paths:
+            raise ValueError("A cannot receive video")
+        if arm != "C" and len(paths) > 1 or len(paths) > 4:
+            raise ValueError("Too many recordings")
+        if live and arm != "A" and not paths:
+            raise ValueError("Recording required")
+        if not live and paths:
+            raise ValueError("Fixture mode cannot inspect recordings")
+        ask = Astra(run) if live else Offline(arm)
+        rows = []
+        for i, path in enumerate(paths or [None]):
+            if path:
+                rows.extend(extract(run, path, ask))
+            elif not live and arm != "A":
+                rows = [
+                    {
+                        "id": "sample",
+                        "screen": "Orders",
+                        "action": "cancel",
+                        "inputs": {},
+                        "before": {"status": "Confirmed"},
+                        "after": {"status": "Cancelled"},
+                        "start_ms": 0,
+                        "end_ms": 1000,
+                        "unreadable": [],
+                    }
+                ]
+                save(run.path / "fixture-events.json", rows)
+            spec = infer(run, rows, ask, i)
+            if not spec.questions:
+                break
+        if live and spec.questions and not finish:
+            return None
+        return generate(run, spec, rows, ask)
+    except Exception as exc:
+        run.stage(
+            "cancelled" if isinstance(exc, InterruptedError) else "failed", type(exc).__name__
+        )
+        raise
+
+
+def resume(run_id, root=WORK):
+    if len(run_id) != 32 or not all(c in "0123456789abcdef" for c in run_id):
+        raise ValueError("Invalid run")
+    r = Run.__new__(Run)
+    r.path = root / run_id
+    r.id = run_id
+    r.meta = json.loads((r.path / "manifest.json").read_text())
+    if r.meta["state"] == "frozen":
+        raise ValueError("Frozen run")
+    r.limits = Limits(**r.meta["limits"])
+    (r.path / "cancel").unlink(missing_ok=True)
+    return r
+
+
+def probe(run):
+    path = run.path / "probe.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=red:size=320x240:d=1",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=blue:size=320x240:d=1",
+            "-filter_complex",
+            "[0:v][1:v]concat=n=2:v=1:a=0",
+            "-c:v",
+            "libx264",
+            str(path),
+        ],
+        check=True,
+    )
+    run.meta["inputs"][media(path)["digest"]] = media(path)
+    batch = Astra(run)(
+        Events, "Report the color change as one event. Use milliseconds and after.color.", path
+    )
+    if not any(
+        abs(e.start_ms - 1000) < 300 and e.after.get("color", "").lower() == "blue"
+        for e in batch.events
+    ):
+        raise ValueError("Probe did not observe color transition")
+    run.stage("probe-passed")
