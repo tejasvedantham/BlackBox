@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .budget import summary
 from .build import frozen
+from .diagrams import inspect_backend
 from .evidence import media
 from .pipeline import pipeline, resume
 from .protocol import ROOT, WORK, Limits, Run
@@ -255,6 +256,20 @@ def create_app():
             files=files,
             scores=scores,
         )
+
+    @app.post("/api/runs/{uid}/diagrams")
+    def diagrams(uid: str):
+        directory(uid)
+        try:
+            files, meta = frozen(WORK, uid)
+        except (OSError, ValueError, KeyError):
+            raise HTTPException(409, "A verified frozen export is required") from None
+        try:
+            return inspect_backend(files, meta)
+        except (OSError, RuntimeError, ValueError, TimeoutError):
+            raise HTTPException(
+                503, "Inspection failed. Check Docker and the local runtime."
+            ) from None
 
     @app.get("/api/runs/{uid}/video/{index}")
     def video(uid: str, index: int):

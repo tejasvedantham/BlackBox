@@ -27,6 +27,7 @@ class Sandbox:
         self.name = "bb-" + uuid.uuid4().hex
         self.deadline = time.monotonic() + seconds
         self.buf = b""
+        script = "trace_worker.py" if mode == "trace" else "worker.py"
         self.proc = subprocess.Popen(
             [
                 "docker",
@@ -52,7 +53,7 @@ class Sandbox:
                 "-Wignore",
                 "-u",
                 "-c",
-                (ROOT / "infrastructure/worker.py").read_text(),
+                (ROOT / "infrastructure" / script).read_text(),
                 mode,
             ],
             stdin=subprocess.PIPE,

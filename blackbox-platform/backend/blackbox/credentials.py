@@ -6,7 +6,11 @@ from pathlib import Path
 LOCAL = Path(__file__).resolve().parents[3] / ".env.local"
 
 
-def key(path=LOCAL):
+def key(path=None):
+    if path is None:
+        path = LOCAL
+    if os.getenv("BLACKBOX_OFFLINE") == "1":
+        return ""
     env = os.getenv("OPENAI_API_KEY", "").strip()
     if env:
         return env
