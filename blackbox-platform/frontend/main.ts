@@ -1,0 +1,401 @@
+import "@angular/compiler";
+import { Component, signal } from "@angular/core";
+import { bootstrapApplication } from "@angular/platform-browser";
+
+@Component({
+  selector: "app-root",
+  template: ` <aside>
+      <strong><i></i>BlackBox</strong>
+      <button class="new" (click)="create()">＋　New experiment</button>
+      <h3>Recent runs</h3>
+      @for (r of runs(); track r.id) {
+        <button class="run" [class.chosen]="id === r.id" (click)="select(r.id)">
+          <b>{{ r.arm }}</b><span
+            >{{ names[r.arm]
+            }}<small>{{ r.provider }} · {{ r.id.slice(0, 8) }}</small></span
+          ><mark [class.good]="r.state === 'frozen'"></mark>
+        </button>
+      }
+    </aside>
+    <main>
+      <header>
+        Reconstruction lab <span>/</span>
+        {{ id ? id.slice(0, 8) : "New experiment" }}
+        <small>Local workspace</small>
+      </header>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      @if (!id) {
+        <h3>Experiment Zero</h3>
+        <h1>Reconstruct a backend</h1>
+        <p>
+          Choose what the investigator can observe. Each run starts with an
+          empty database.
+        </p>
+        <form (submit)="start($event)">
+          <div class="choices">
+            @for (a of ["A", "B", "C"]; track a) {
+              <button
+                type="button"
+                (click)="arm.set(a)"
+                [class.picked]="a === arm()"
+              >
+                <b>{{ a }}</b>
+                <h2>{{ names[a] }}</h2>
+                {{ descriptions[a] }}
+              </button>
+            }
+          </div>
+          <article>
+            <h2>Run settings</h2>
+            <label
+              >Provider<select
+                #provider
+                (change)="live.set(provider.value === 'live')"
+              >
+                <option value="fixture">Offline fixture</option>
+                <option value="live">GPT-6.3 Astra</option>
+              </select></label
+            >
+            @if (live()) {
+              @if (arm() !== "A") {
+                <label
+                  >Walkthrough<input
+                    name="video"
+                    type="file"
+                    accept=".mp4,.mov,.webm"
+                    required
+                /></label>
+              }
+              <label
+                >Budget in US cents<input
+                  type="number"
+                  name="budget"
+                  required
+                  min="1"
+              /></label>
+              <label
+                ><input name="approved" type="checkbox" value="true" required />
+                I approve sending these synthetic inputs to OpenAI.</label
+              >
+            } @else {
+              <p>
+                Uses a fixed test service with incomplete pricing. No uploads or
+                AI calls. The score checks the evaluator only.
+              </p>
+            }
+            <button class="new" [disabled]="busy()">Start run　→</button>
+          </article>
+        </form>
+      } @else if (detail(); as d) {
+        <h3>
+          {{
+            d.meta.provider === "live"
+              ? "GPT-6.3 Astra"
+              : "Offline fixture · no AI inference"
+          }}
+          / Arm {{ d.meta.arm }}
+        </h3>
+        <h1>
+          {{ names[d.meta.arm] }} <em>{{ d.meta.state }}</em>
+        </h1>
+        <div class="metrics">
+          @for (
+            m of [
+              ["Observed events", d.events.length],
+              ["Rules", d.spec.rules?.length || 0],
+              ["Follow-ups", d.meta.revision || 0],
+              ["Elapsed", elapsed(d.meta)],
+              [
+                "Estimated / cap",
+                "$" +
+                  (d.meta.spent / 100).toFixed(2) +
+                  " / $" +
+                  d.meta.limits.cents / 100,
+              ],
+              [
+                "Checks",
+                d.scores.length
+                  ? d.scores[0].passed + " / " + d.scores[0].total
+                  : "Unscored",
+              ],
+            ];
+            track m[0]
+          ) {
+            <span
+              >{{ m[0] }}<b>{{ m[1] }}</b></span
+            >
+          }
+        </div>
+        <nav>
+          @for (t of tabs; track t) {
+            <button [class.selected]="tab() === t" (click)="tab.set(t)">
+              {{ t }}
+            </button>
+          }
+        </nav>
+        @if (d.meta.state === "awaiting-evidence") {
+          <article>
+            <h2>Additional evidence requested</h2>
+            @for (q of d.spec.questions; track $index) {
+              <p>{{ q.instructions }}</p>
+            }
+          </article>
+        }
+        @if (tab() === "Evidence") {
+          <div class="grid">
+            <article>
+              <h2>Timeline</h2>
+              @for (e of d.events; track e.id) {
+                <button
+                  class="event"
+                  [class.chosen]="event()?.id === e.id"
+                  (click)="seek(e)"
+                >
+                  {{ (e.start_ms / 1000).toFixed(1) }}s　{{ e.action }}
+                </button>
+              } @empty {
+                <p>No recorded events.</p>
+              }
+            </article>
+            <article>
+              @if (d.sources) {
+                <video
+                  controls
+                  [src]="'/api/runs/' + id + '/video/' + (event()?.source || 0)"
+                ></video>
+              }
+              @if (event(); as e) {
+                <h2>{{ e.screen }} · {{ e.action }}</h2>
+                <pre>{{ format(e) }}</pre>
+              } @else {
+                <p>Select an event to inspect the state change.</p>
+              }
+            </article>
+          </div>
+        }
+        @if (tab() === "Rules") {
+          @for (r of d.spec.rules; track r.id) {
+            <article>
+              <h3>{{ r.status }} · {{ r.scope }}</h3>
+              <h2>{{ r.predicate }} → {{ r.effect }}</h2>
+              <p>{{ r.assumption }}</p>
+              @for (ref of r.evidence.concat(r.conflicts); track $index) {
+                <button class="chip" (click)="link(ref)">↗ {{ ref }}</button>
+              }
+              <details>
+                <summary>Alternatives and checks</summary>
+                <pre>{{ format(r) }}</pre>
+              </details>
+            </article>
+          }
+          <details>
+            <summary>Changes in this revision</summary>
+            <pre>{{ format(d.changes) }}</pre>
+          </details>
+        }
+        @if (tab() === "Model") {
+          <article>
+            <h2>Proposed relationships</h2>
+            @for (n of d.spec.entities; track n.name) {
+              <div class="rel">
+                <button class="chip" (click)="node.set(n)">{{ n.name }}</button>
+                → {{ n.relationships.join(", ") || "No outgoing links" }}
+              </div>
+            }
+            @if (node()) {
+              <pre>{{ format(node()) }}</pre>
+            }
+          </article>
+          @for (t of d.spec.transitions; track $index) {
+            <article>
+              <h3>{{ t.entity }}</h3>
+              <h2>
+                {{ t.preconditions.join(", ") }} → {{ t.action }} →
+                {{ t.outcome }}
+              </h2>
+              <p>{{ t.effects.join(", ") }}</p>
+            </article>
+          }
+        }
+        @if (tab() === "Source") {
+          @for (file of keys(d.files); track file) {
+            <details>
+              <summary>{{ file }}</summary>
+              <pre>{{ d.files[file] }}</pre>
+            </details>
+          } @empty {
+            <p>Files appear after verification and freeze.</p>
+          }
+        }
+        @if (tab() === "Run log") {
+          <article>
+            @for (line of log(); track $index) {
+              <p>{{ line }}</p>
+            }
+            <pre>{{ format(d.meta) }}</pre>
+          </article>
+        }
+        <footer>
+          @if (d.active) {
+            <button (click)="act('cancel')">Cancel run</button>
+          } @else {
+            @if (d.meta.state === "frozen") {
+              <a class="new" [href]="'/api/runs/' + id + '/export'"
+                >Export backend ↓</a
+              >
+            } @else {
+              <form (submit)="restart($event)">
+                @if (d.meta.state === "awaiting-evidence") {
+                  <input type="file" name="video" required />
+                }
+                @if (d.meta.provider === "live") {
+                  <label
+                    ><input
+                      type="checkbox"
+                      name="approved"
+                      required
+                      value="true"
+                    />Approve remote processing</label
+                  >
+                }
+                <button>Resume run</button>
+              </form>
+            }
+            <button (click)="remove()">Delete run</button>
+          }
+        </footer>
+      }
+    </main>`,
+})
+class App {
+  names: any = { A: "Brief only", B: "Observation", C: "Investigation" };
+  descriptions: any = {
+    A: "Use the task description alone.",
+    B: "Include a recorded walkthrough.",
+    C: "Allow targeted follow-up clips.",
+  };
+  runs = signal<any[]>([]);
+  detail = signal<any>(null);
+  node = signal<any>(null);
+  event = signal<any>(null);
+  arm = signal("B");
+  live = signal(false);
+  error = signal("");
+  busy = signal(false);
+  log = signal<string[]>([]);
+  id = "";
+  stream?: EventSource;
+  tabs = ["Evidence", "Rules", "Model", "Source", "Run log"];
+  tab = signal("Evidence");
+  keys = Object.keys;
+  format = (v: any) => JSON.stringify(v, null, 2);
+  elapsed = (m: any) =>
+    Math.round(m.elapsed_seconds ?? m.updated - m.started) + "s";
+  constructor() {
+    this.list();
+    const key = location.hash.slice(1);
+    if (/^[a-f0-9]{32}$/.test(key)) this.select(key);
+  }
+  async list() {
+    this.runs.set(await (await fetch("/api/runs")).json());
+  }
+  async refresh(id: string) {
+    const res = await fetch("/api/runs/" + id);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (id === this.id) this.detail.set(data);
+  }
+  select(id: string) {
+    this.create();
+    this.id = id;
+    location.hash = id;
+    this.refresh(id);
+    const s = (this.stream = new EventSource("/api/runs/" + id + "/events"));
+    s.onmessage = (e) => {
+      this.log.update((v) => [...v, JSON.parse(e.data).join(" ")]);
+      this.refresh(id);
+    };
+    s.addEventListener("settled", () => {
+      s.close();
+      this.refresh(id);
+      this.list();
+    });
+  }
+  create() {
+    this.stream?.close();
+    this.id = "";
+    location.hash = "";
+    this.live.set(false);
+    this.error.set("");
+    this.tab.set("Evidence");
+    this.log.set([]);
+    this.node.set(null);
+    this.detail.set(null);
+    this.event.set(null);
+  }
+  async post(url: string, body?: FormData, method = "POST") {
+    this.busy.set(true);
+    this.error.set("");
+    try {
+      const response = await fetch("/api/runs" + url, {
+        method,
+        body,
+        headers: { "X-BlackBox": "local" },
+      });
+      const data = await response.json();
+      if (!response.ok)
+        throw Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Check the run settings",
+        );
+      if (data.id) this.select(data.id);
+      await this.list();
+      return true;
+    } catch (e) {
+      this.error.set(String(e));
+      return false;
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  start(e: SubmitEvent) {
+    e.preventDefault();
+    const f = new FormData(e.target as HTMLFormElement);
+    f.set("arm", this.arm());
+    f.set("live", String(this.live()));
+    this.post("", f);
+  }
+  restart(e: SubmitEvent) {
+    e.preventDefault();
+    this.post(
+      "/" + this.id + "/resume",
+      new FormData(e.target as HTMLFormElement),
+    );
+  }
+  act(action: string) {
+    this.post("/" + this.id + "/" + action);
+  }
+  async remove() {
+    if (
+      confirm("Delete this run and its local export?") &&
+      (await this.post("/" + this.id, undefined, "DELETE"))
+    )
+      this.create();
+  }
+  link(id: string) {
+    const e = this.detail().events.find((v: any) => v.id === id);
+    if (e) this.seek(e);
+  }
+  seek(e: any) {
+    this.event.set(e);
+    this.tab.set("Evidence");
+    setTimeout(() => {
+      const v = document.querySelector("video");
+      if (v) v.currentTime = e.start_ms / 1000;
+    }, 60);
+  }
+}
+bootstrapApplication(App);

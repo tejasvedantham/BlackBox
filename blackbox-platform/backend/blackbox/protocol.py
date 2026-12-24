@@ -1,5 +1,7 @@
 """Host-only experiment registry. Only BRIEF and CONTRACT are public inputs."""
 
+from .credentials import key
+
 import hashlib, json, os, shutil, sqlite3, subprocess, time, uuid
 from pathlib import Path
 from importlib.metadata import version
@@ -39,7 +41,7 @@ class Limits(BaseModel):
 def doctor():
     results = {
         "free_gib": shutil.disk_usage(ROOT).free // 2**30,
-        "api_key": bool(os.getenv("OPENAI_API_KEY")),
+        "api_key": bool(key()),
     }
     for name, args in dict(
         python=["--version"],
@@ -64,7 +66,7 @@ class Run:
         if arm not in ("A", "B", "C"):
             raise ValueError("Unknown arm")
         self.limits = limits or Limits()
-        if live and not os.getenv("OPENAI_API_KEY"):
+        if live and not key():
             raise ValueError("Missing OPENAI_API_KEY in runtime environment")
         if live and not self.limits.cents:
             raise ValueError("Live runs require a positive budget")

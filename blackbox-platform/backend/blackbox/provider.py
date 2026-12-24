@@ -1,5 +1,7 @@
 """Responses client. Explicit run-local approvals, bounded calls and typed caching."""
 
+from .credentials import key as api_key
+
 import json, math, time, os
 from openai import OpenAI
 from .protocol import MODEL, digest, save
@@ -12,7 +14,7 @@ class Astra:
             raise ValueError("No network access for fixtures")
         self.run = run
         self.client = client or OpenAI(
-            api_key=os.environ["OPENAI_API_KEY"],
+            api_key=api_key(),
             base_url="https://api.openai.com/v1",
             max_retries=0,
         )

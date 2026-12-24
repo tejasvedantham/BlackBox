@@ -16,8 +16,22 @@ def test_runs(tmp_path, arm):
 
 def test_live(tmp_path, monkeypatch):
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    monkeypatch.setattr("blackbox.protocol.key", lambda: "")
     with pytest.raises(ValueError, match="Missing"):
         Run("A", True, root=tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr("blackbox.protocol.key", lambda: "test")
     with pytest.raises(ValueError, match="budget"):
         Run("B", True, root=tmp_path)
+
+
+def test_env_local(tmp_path, monkeypatch):
+    from blackbox.credentials import key
+    import os
+
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    env = tmp_path / ".env.local"
+    env.write_text('export OPENAI_API_KEY="example-only"\n')
+    assert key(env) == "example-only" and not os.getenv("OPENAI_API_KEY")
+    monkeypatch.setenv("OPENAI_API_KEY", "override")
+    assert key(env) == "override"
