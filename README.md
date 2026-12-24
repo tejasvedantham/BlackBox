@@ -2,13 +2,27 @@
 
 BlackBox investigates how much backend behavior can be recovered from a screen recording. Meridian is a synthetic wholesale order desk. BlackBox records what changed on screen, proposes rules, asks for more examples, then runs a candidate service against withheld transactions.
 
+[![BlackBox launch film — Add one cent. Pay $29.22 less.](docs/media/BlackBox-Cover.jpg)](https://github.com/tejasvedantham/BlackBox/raw/refs/heads/main/docs/media/BlackBox-Launch.mp4)
+
+[Watch the one-minute demo](https://github.com/tejasvedantham/BlackBox/raw/refs/heads/main/docs/media/BlackBox-Launch.mp4) · [Download the project ZIP](https://github.com/tejasvedantham/BlackBox/archive/refs/heads/main.zip) · [Demo guide](docs/DEMO.md)
+
 **The live Astra pilot passed its target.** A brief alone scored 12/40, a five-minute silent recording scored 34/40, and two extra recordings raised that to 37/40. All three backends were generated independently. The video arms shared the initial observations. This is one synthetic pilot. On the extended suite, the silent walkthrough rose from 116/150 to 128/150 with follow-up evidence. The narrated version fell from 128/150 to 37/150. A mistaken report permission disrupted 92 workflows. See [the experiment record](docs/STATUS.md) for controls and limitations.
 
-## Try the frozen experiment
+## Try the pilot without an API key
 
-The development laptop uses Python 3.12 via uv, Node 24 with npm and Docker Desktop. The optional local OCR provider also needs macOS and Swift command-line tools. Start Docker before running the commands. Setup downloads locked dependencies, Chromium and the container base image on a fresh machine. Skip setup on this already provisioned checkout.
+The demo runs a previously generated backend locally. It uses Meridian’s predefined action contract and shared frontend. You can explore the saved observations, inspect the generated code, and run new transactions against both backends.
+
+Install [uv](https://docs.astral.sh/uv/), [Node.js 24 with npm](https://nodejs.org/) and [Docker Desktop](https://www.docker.com/products/docker-desktop/). Start Docker. These commands use Bash and were tested on macOS with Python 3.12. Setup downloads dependencies, Chromium and a container base image. Only the optional Apple Vision workflow needs Swift and macOS.
 
 ```sh
+git clone https://github.com/tejasvedantham/BlackBox.git
+cd BlackBox
+```
+
+If you downloaded the ZIP, extract it and open a terminal inside `BlackBox-main` instead. Run `chmod +x bb` if the ZIP extractor removed executable permissions.
+
+```sh
+export BLACKBOX_OFFLINE=1
 ./bb setup
 ./bb doctor
 ./bb replay --astra
@@ -16,6 +30,8 @@ The development laptop uses Python 3.12 via uv, Node 24 with npm and Docker Desk
 ```
 
 Open [BlackBox](http://127.0.0.1:4300/#8252c8385a4d4ee094d00a689627f1f0), [Meridian](http://127.0.0.1:4210) and [the candidate](http://127.0.0.1:4400). Stop with Ctrl-C in the launch terminal. The reference UI uses 4210 to avoid another app on 4200.
+
+The **Model** tab provides interactive architecture, database and sequence diagrams. Select a request to explore its execution in a disposable container.
 
 The replay verifies the packaged exports and scores each isolated backend again from scratch. A clean checkout displays saved event text and times. The laptop that captured the recordings can also seek through video. No API credential is needed for replay.
 
