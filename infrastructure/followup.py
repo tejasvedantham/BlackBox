@@ -11,10 +11,12 @@ from meridian import Store
 from playwright.sync_api import expect, sync_playwright
 
 
-def record(cutoff):
+def record(cutoff, grid=False):
     folder = ROOT / "recordings"
     folder.mkdir(exist_ok=True)
     target = folder / (f"boundary-{cutoff}.mp4" if cutoff is not None else "basket-study.mp4")
+    if grid:
+        target = folder / "pricing-grid.mp4"
     if target.exists():
         raise FileExistsError(target)
     with tempfile.TemporaryDirectory(dir=ROOT / ".venv") as raw, sync_playwright() as api:
@@ -24,7 +26,7 @@ def record(cutoff):
         if cutoff is None:
             store.call("customer", id="ASH", name="Ash & Co", tier="Standard")
             store.call("customer", id="ELM", name="Elm Market", tier="Silver")
-            for sku, name, price in [("B1", "Bench", 24000), ("L1", "Lamp", 8000)]:
+            for sku, name, price in [] if grid else [("B1", "Bench", 24000), ("L1", "Lamp", 8000)]:
                 store.call("product", id=sku, name=name, category="Supply", stock=12, price=price)
         else:
             for i in range(3):
@@ -55,7 +57,28 @@ def record(cutoff):
         page.goto("http://127.0.0.1:8000/")
         page.get_by_role("button", name="+ New order").click()
         page.locator("section select").select_option("OAK")
-        if cutoff is None:
+        if grid:
+            for buyer, cents in [
+                ("OAK", 50000),
+                ("OAK", 50001),
+                ("OAK", 99999),
+                ("OAK", 100000),
+                ("OAK", 100001),
+                ("ELM", 110000),
+                ("ASH", 110000),
+                ("ASH", 200),
+            ]:
+                result = store.call(
+                    "product", id="TEST", name="Sample", category="Supply", stock=1, price=cents
+                )
+                assert result["price"] == cents
+                page.reload()
+                page.get_by_role("button", name="+ New order").click()
+                page.locator("section select").select_option(buyer)
+                page.get_by_label("Sample quantity").fill("1")
+                expect(page.get_by_role("button", name="Submit order")).to_be_enabled()
+                page.wait_for_timeout(2700)
+        elif cutoff is None:
             for buyer, benches, lamps in [
                 ("OAK", 3, 6),
                 ("OAK", 3, 0),
@@ -106,5 +129,8 @@ if __name__ == "__main__":
         type=Decimal,
         help="Suggested subtotal in dollars. Omit to compare baskets and tiers.",
     )
+    parser.add_argument("--grid", action="store_true", help="Record the extended pricing probes")
     args = parser.parse_args()
-    print(record(int(args.cutoff * 100) if args.cutoff is not None else None))
+    if args.grid and args.cutoff is not None:
+        parser.error("Choose grid or a cutoff")
+    print(record(int(args.cutoff * 100) if args.cutoff is not None else None, grid=args.grid))
