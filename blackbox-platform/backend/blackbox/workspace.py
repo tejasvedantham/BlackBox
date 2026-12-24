@@ -1,6 +1,6 @@
 """Loopback-only review API. Private evaluator material stays outside artifact routes."""
 
-import asyncio, json, shutil, sqlite3, threading
+import os, asyncio, json, shutil, sqlite3, threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
@@ -83,6 +83,10 @@ def create_app():
             return JSONResponse({}, 403)
         return await call_next(request)
 
+    @app.get("/api/config")
+    def config():
+        return {"live": os.getenv("BLACKBOX_ALLOW_LIVE") == "1"}
+
     @app.get("/api/runs")
     def runs():
         return sorted([read(p) for p in WORK.glob("*/manifest.json")], key=lambda m: -m["started"])
@@ -92,6 +96,7 @@ def create_app():
         arm: Literal["A", "B", "C"] = Form(),
         live: bool = Form(False),
         local: bool = Form(False),
+        title: str = Form("", max_length=64),
         budget: int = Form(0),
         approved: bool = Form(False),
         video: UploadFile | None = None,
@@ -101,7 +106,11 @@ def create_app():
         if (live and local) or bool(video) != ((live or local) and arm != "A"):
             raise HTTPException(422, "Select a single provider and supply video for B or C")
         try:
+            if live and os.getenv("BLACKBOX_ALLOW_LIVE") != "1":
+                raise HTTPException(403, "Offline workspace")
             run = Run(arm, live, Limits(cents=budget))
+            run.meta["title"] = title.strip()
+            run.stage("configured")
             if local:
                 run.meta.update(provider="local", model="Vision + arithmetic grid")
                 run.stage("offline")
@@ -201,7 +210,11 @@ def create_app():
         for path in (WORK / "private").glob(f"score-*{uid}*.json"):
             report = read(path)
             scores.append(
-                dict(passed=report["arms"][meta["arm"]]["passed"], total=report["denominator"])
+                dict(
+                    **report["arms"][meta["arm"]],
+                    total=report["denominator"],
+                    arms={k: v["passed"] for k, v in report["arms"].items()},
+                )
             )
         return dict(
             meta=meta,

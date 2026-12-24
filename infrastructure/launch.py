@@ -55,6 +55,8 @@ def launch(uid=None, database=None, extended=False):
         procs = {}
         for port, cmd in commands.items():
             env = {k: os.environ[k] for k in ("PATH", "PYTHONPATH", "HOME") if k in os.environ}
+            if port == 4300:
+                env["BLACKBOX_ALLOW_LIVE"] = os.getenv("BLACKBOX_ALLOW_LIVE", "0")
             if port == 4300 and "OPENAI_API_KEY" in os.environ:
                 env["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"]
             if port == 8010:

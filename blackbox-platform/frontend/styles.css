@@ -263,3 +263,25 @@ nav,
     max-width: 90%;
   }
 }
+.bar {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) 3fr 70px;
+  align-items: center;
+  gap: 20px;
+  padding: 10px 0;
+  text-transform: capitalize;
+}
+.bar b {
+  font-size: 14px;
+}
+progress {
+  width: 100%;
+  height: 12px;
+  accent-color: #93dfbd;
+}
+.run span {
+  overflow-wrap: anywhere;
+}
+.run mark {
+  flex-shrink: 0;
+}

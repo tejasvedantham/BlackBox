@@ -2,7 +2,7 @@
 
 from .credentials import key as api_key
 
-import json, math, time
+import json, math, time, os
 from .budget import Ledger
 from openai import OpenAI, APIError
 from .protocol import MODEL, digest, save
@@ -13,6 +13,8 @@ class Astra:
     def __init__(self, run, client=None):
         if run.meta["provider"] != "live":
             raise ValueError("No network access for fixtures")
+        if client is None and os.getenv("BLACKBOX_ALLOW_LIVE") != "1":
+            raise ValueError("Live API disabled. Enable only after agreeing to a budget.")
         self.run = run
         self.client = client or OpenAI(
             api_key=api_key(),

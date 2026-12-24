@@ -11,7 +11,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
       @for (r of runs(); track r.id) {
         <button class="run" [class.chosen]="id === r.id" (click)="select(r.id)">
           <b>{{ r.arm }}</b><span
-            >{{ names[r.arm]
+            >{{ r.title || names[r.arm]
             }}<small>{{ r.provider }} · {{ r.id.slice(0, 8) }}</small></span
           ><mark [class.good]="r.state === 'frozen'"></mark>
         </button>
@@ -50,6 +50,12 @@ import { bootstrapApplication } from "@angular/platform-browser";
           <article>
             <h2>Run settings</h2>
             <label
+              >Experiment name<input
+                name="title"
+                maxlength="64"
+                placeholder="Meridian pilot"
+            /></label>
+            <label
               >Provider<select
                 #provider
                 (change)="
@@ -59,7 +65,9 @@ import { bootstrapApplication } from "@angular/platform-browser";
               >
                 <option value="fixture">Offline fixture</option>
                 <option value="local">Local OCR · Apple Vision</option>
-                <option value="live">GPT-6.3 Astra</option>
+                <option value="live" [disabled]="!liveEnabled()">
+                  GPT-6.3 Astra {{ liveEnabled() ? "" : "· disabled offline" }}
+                </option>
               </select></label
             >
             @if (local()) {
@@ -118,7 +126,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
           / Arm {{ d.meta.arm }}
         </h3>
         <h1>
-          {{ names[d.meta.arm] }} <em>{{ d.meta.state }}</em>
+          {{ d.meta.title || names[d.meta.arm] }} <em>{{ d.meta.state }}</em>
         </h1>
         <div class="metrics">
           @for (
@@ -249,6 +257,53 @@ import { bootstrapApplication } from "@angular/platform-browser";
             <p>Files appear after verification and freeze.</p>
           }
         }
+        @if (tab() === "Results") {
+          @for (summary of d.scores; track $index) {
+            <article>
+              <h2>Frozen comparison · {{ summary.total }} scenarios</h2>
+              @for (arm of keys(summary.arms); track arm) {
+                <div class="bar">
+                  <span>{{ names[arm] }}</span
+                  ><progress
+                    [value]="summary.arms[arm]"
+                    [max]="summary.total"
+                  ></progress
+                  ><b>{{ summary.arms[arm] }} / {{ summary.total }}</b>
+                </div>
+              }
+            </article>
+            <article>
+              <h2>Arm {{ d.meta.arm }} by category</h2>
+              @for (group of keys(summary.group); track group) {
+                <div class="bar">
+                  <span>{{ group }}</span
+                  ><progress
+                    [value]="summary.group[group][0]"
+                    [max]="summary.group[group][1]"
+                  ></progress
+                  ><b
+                    >{{ summary.group[group][0] }} /
+                    {{ summary.group[group][1] }}</b
+                  >
+                </div>
+              }
+            </article>
+            <h2>First difference in each failed case</h2>
+            @for (k of keys(summary.first_divergences); track k) {
+              <details>
+                <summary>
+                  {{ k }} · {{ summary.first_divergences[k].rule }}
+                </summary>
+                <pre>{{ format(summary.first_divergences[k]) }}</pre>
+              </details>
+            }
+          } @empty {
+            <p>
+              Scores appear here after the independent evaluator compares three
+              frozen exports.
+            </p>
+          }
+        }
         @if (tab() === "Run log") {
           <article>
             @for (line of log(); track $index) {
@@ -303,18 +358,22 @@ class App {
   arm = signal("B");
   local = signal(false);
   live = signal(false);
+  liveEnabled = signal(false);
   error = signal("");
   busy = signal(false);
   log = signal<string[]>([]);
   id = "";
   stream?: EventSource;
-  tabs = ["Evidence", "Rules", "Model", "Source", "Run log"];
+  tabs = ["Evidence", "Rules", "Model", "Source", "Results", "Run log"];
   tab = signal("Evidence");
   keys = Object.keys;
   format = (v: any) => JSON.stringify(v, null, 2);
   elapsed = (m: any) =>
     Math.round(m.elapsed_seconds ?? m.updated - m.started) + "s";
   constructor() {
+    fetch("/api/config")
+      .then((res) => res.json())
+      .then((c) => this.liveEnabled.set(c.live));
     this.list();
     const key = location.hash.slice(1);
     if (/^[a-f0-9]{32}$/.test(key)) this.select(key);
@@ -324,7 +383,13 @@ class App {
   }
   async refresh(id: string) {
     const res = await fetch("/api/runs/" + id);
-    if (!res.ok) return;
+    if (!res.ok) {
+      if (this.id === id) {
+        this.create();
+        this.error.set("Run unavailable");
+      }
+      return;
+    }
     const data = await res.json();
     if (id === this.id) this.detail.set(data);
   }
