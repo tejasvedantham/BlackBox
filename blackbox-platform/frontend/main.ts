@@ -2,33 +2,104 @@ import "@angular/compiler";
 import { Component, signal } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 
+import { Icon, Core } from "./visuals";
+
 @Component({
+  imports: [Icon, Core],
+  host: {
+    "[class.focused]": "focused()",
+    "(window:keydown.escape)": "unfocus()",
+  },
   selector: "app-root",
-  template: ` <aside>
-      <strong><i></i>BlackBox</strong>
-      <button class="new" (click)="create()">＋　New experiment</button>
-      <h3>Recent runs</h3>
-      @for (r of runs(); track r.id) {
-        <button class="run" [class.chosen]="id === r.id" (click)="select(r.id)">
-          <b>{{ r.arm }}</b><span
-            >{{ r.title || names[r.arm]
-            }}<small>{{ r.provider }} · {{ r.id.slice(0, 8) }}</small></span
-          ><mark [class.good]="r.state === 'frozen'"></mark>
-        </button>
-      }
+  template: ` @if (drawer()) {
+      <button
+        class="veil"
+        aria-label="Close navigation"
+        (click)="drawer.set(false)"
+      ></button>
+    }
+    <aside [class.open]="drawer()">
+      <strong
+        ><svg viewBox="0 0 36 38" width="34" height="36" aria-hidden="true">
+          <path fill="#ccbaff" d="M18 1 35 10 18 19 1 10Z" />
+          <path fill="#976aff" d="M1 13 16.5 21v16L1 28Z" />
+          <path fill="#6f45f6" d="M35 13 19.5 21v16L35 28Z" />
+          <path fill="#361b89" d="M18 6 26 10 18 14 10 10Z" /></svg
+        >BlackBox
+        <button
+          class="mobile"
+          aria-label="Close menu"
+          (click)="drawer.set(false)"
+        >
+          <bb-icon name="close" /></button
+      ></strong>
+      <button class="new" (click)="create()">
+        <bb-icon name="plus" />New experiment
+      </button>
+      <h3>
+        Recent runs <small>{{ runs().length }}</small>
+      </h3>
+      <div class="runlist">
+        @for (r of runs(); track r.id) {
+          <button
+            class="run"
+            [class.chosen]="id === r.id"
+            (click)="select(r.id)"
+          >
+            <b>{{ r.arm }}</b><span
+              >{{ r.title || names[r.arm]
+              }}<small
+                >{{ r.extended ? "Extended" : "Pilot" }} ·
+                {{ r.id.slice(0, 8) }}</small
+              ></span
+            >
+            <mark [class.good]="r.state === 'frozen'" [title]="r.state"></mark>
+          </button>
+        }
+      </div>
+      <div class="workspace">
+        <mark class="good"></mark>Local workspace <bb-icon name="pulse" />
+      </div>
     </aside>
     <main>
       <header>
-        Reconstruction lab <span>/</span>
-        {{ id ? id.slice(0, 8) : "New experiment" }}
-        <small>Local workspace</small>
+        <button
+          class="mobile"
+          aria-label="Open navigation"
+          (click)="drawer.set(true)"
+        >
+          <bb-icon name="menu" />
+        </button>
+        <bb-icon name="lab" /> <span>Reconstruction lab</span> <i>/</i>
+        <code>{{ id ? id.slice(0, 8) : "New experiment" }}</code>
+        @if (detail()) {
+          <button
+            class="focus"
+            [attr.aria-pressed]="focused()"
+            (click)="focused.set(!focused())"
+          >
+            <bb-icon [name]="focused() ? 'close' : 'focus'" />{{
+              focused() ? "Exit focus" : "Focus mode"
+            }}
+          </button>
+        }
+        @if (detail()?.meta.state === "frozen") {
+          <a class="export" [href]="'/api/runs/' + id + '/export'"
+            ><bb-icon name="down" />Export backend</a
+          >
+        }
       </header>
       @if (error()) {
         <p role="alert">{{ error() }}</p>
       }
       @if (!id) {
-        <h3>Experiment Zero</h3>
-        <h1>Reconstruct a backend</h1>
+        <section class="hero intro">
+          <bb-core />
+          <div>
+            <h3>Experiment Zero</h3>
+            <h1>Reconstruct a backend</h1>
+          </div>
+        </section>
         <p>
           Choose what the investigator can observe. Each run starts with an
           empty database.
@@ -85,20 +156,28 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 /></label>
               }
             } @else if (live()) {
-              <label>Scenario set<select name="extended">
-                <option value="false">Pilot · 40 scenarios</option>
-                <option value="true">Extended · 150 scenarios</option>
-              </select></label>
-              <label>Recording analysis<select name="sampled">
-                <option value="true">Sampled frames and audio</option>
-                <option value="false">Hosted video reads</option>
-              </select></label>
-              <p>Use the same settings for A, B and C. Sampling can miss brief
-                changes. Hosted video requires a $17.34 reservation per read.</p>
+              <label
+                >Scenario set<select name="extended">
+                  <option value="false">Pilot · 40 scenarios</option>
+                  <option value="true">Extended · 150 scenarios</option>
+                </select></label
+              >
+              <label
+                >Recording analysis<select name="sampled">
+                  <option value="true">Sampled frames and audio</option>
+                  <option value="false">Hosted video reads</option>
+                </select></label
+              >
+              <p>
+                Use the same settings for A, B and C. Sampling can miss brief
+                changes. Hosted video requires a $17.34 reservation per read.
+              </p>
               @if (budget(); as b) {
-                <p>Local allowance remaining after reservations
-                  USD {{ (b.available_cents / 100).toFixed(2) }}.
-                  Provider credit is separate.</p>
+                <p>
+                  Local allowance remaining after reservations USD
+                  {{ (b.available_cents / 100).toFixed(2) }}. Provider credit is
+                  separate.
+                </p>
               }
               @if (arm() !== "A") {
                 <label
@@ -130,62 +209,90 @@ import { bootstrapApplication } from "@angular/platform-browser";
           </article>
         </form>
       } @else if (detail(); as d) {
-        <h3>
-          {{
-            d.meta.provider === "live"
-              ? "GPT-6.3 Astra"
-              : d.meta.provider === "local"
-                ? "Local OCR · pricing baseline"
-                : "Offline fixture · no AI inference"
-          }}
-          / Arm {{ d.meta.arm }}
-          {{ d.meta.extended ? "· Extended" : "· Pilot" }}
-          {{ d.meta.replay ? "· Archived replay" : "" }}
-          {{ d.meta.sampled ? "· Sampled" : "" }}
-        </h3>
-        <h1>
-          {{ d.meta.title || names[d.meta.arm] }} <em>{{ d.meta.state }}</em>
-        </h1>
+        <section class="hero">
+          <bb-core />
+          <div class="identity">
+            <h3>
+              <bb-icon name="spark" />{{
+                d.meta.provider === "live"
+                  ? "GPT-6.3 Astra"
+                  : d.meta.provider === "local"
+                    ? "Local OCR"
+                    : "Offline fixture"
+              }}
+              <i>/</i> Arm {{ d.meta.arm }}
+            </h3>
+            <h1>{{ d.meta.title || names[d.meta.arm] }}</h1>
+            <div class="meta">
+              <em
+                ><mark [class.good]="d.meta.state === 'frozen'"></mark
+                >{{ d.meta.state }}</em
+              >
+              {{ d.meta.extended ? "Extended" : "Pilot" }}
+              {{ d.meta.replay ? "· Archived replay" : "" }}
+              {{ d.meta.sampled ? "· Sampled" : "" }}
+            </div>
+          </div>
+          @if (d.scores[0]; as score) {
+            <button
+              class="score"
+              (click)="tab.set('Results')"
+              title="View results"
+            >
+              <span class="ring" [style.--pct]="percent(score) + '%'"
+                ><b>{{ percent(score) }}<small>%</small></b></span
+              >
+              <span
+                >Match rate<small
+                  >{{ score.passed }} / {{ score.total }} checks</small
+                ></span
+              >
+            </button>
+          }
+        </section>
         <div class="metrics">
           @for (
             m of [
-              ["Observed events", d.events.length],
-              ["Rules", d.spec.rules?.length || 0],
-              ["Follow-ups", d.meta.revision || 0],
-              ["Elapsed", elapsed(d.meta)],
-              [
-                "Estimated / cap",
-                "$" +
-                  (d.meta.spent / 100).toFixed(2) +
-                  " / $" +
-                  d.meta.limits.cents / 100,
-              ],
-              [
-                "Checks",
-                d.scores.length
-                  ? d.scores[0].passed + " / " + d.scores[0].total
-                  : "Unscored",
-              ],
+              ["pulse", "Observed events", d.events.length],
+              ["layers", "Rules inferred", d.spec.rules?.length || 0],
+              ["clips", "Follow-ups", d.meta.revision || 0],
+              ["time", "Elapsed", elapsed(d.meta)],
+              ["coin", "Est. cost", "$" + (d.meta.spent / 100).toFixed(2)],
             ];
             track m[0]
           ) {
-            <span
-              >{{ m[0] }}<b>{{ m[1] }}</b></span
-            >
+            <div>
+              <bb-icon [name]="m[0]" /><span
+                >{{ m[1]
+                }}<b
+                  >{{ m[2] }}
+                  @if (m[0] === "coin" && d.meta.limits.cents) {
+                    <small>/ {{ "$" + d.meta.limits.cents / 100 }}</small>
+                  }
+                </b></span
+              >
+            </div>
           }
         </div>
         <nav>
           @for (t of tabs; track t) {
-            <button [class.selected]="tab() === t" (click)="tab.set(t)">
-              {{ t }}
+            <button
+              [attr.aria-pressed]="tab() === t"
+              [class.selected]="tab() === t"
+              (click)="tab.set(t)"
+            >
+              <bb-icon [name]="t" />{{ t }}
             </button>
           }
         </nav>
         @if (d.meta.state === "credit-exhausted") {
           <article>
             <h2>Run paused</h2>
-            <p>OpenAI reported no available API credit. Your progress is saved.
-              Resume once credit is available. The local testing limit still applies.</p>
+            <p>
+              OpenAI reported no available API credit. Your progress is saved.
+              Resume once credit is available. The local testing limit still
+              applies.
+            </p>
           </article>
         }
         @if (d.meta.state === "awaiting-evidence") {
@@ -198,36 +305,91 @@ import { bootstrapApplication } from "@angular/platform-browser";
         }
         @if (tab() === "Evidence") {
           <div class="grid">
-            <article>
-              <h2>Timeline</h2>
-              @for (e of d.events; track e.id) {
-                <button
-                  class="event"
-                  [class.chosen]="event()?.id === e.id"
-                  (click)="seek(e)"
+            <article class="timeline">
+              <h2>
+                <bb-icon name="pulse" />Timeline
+                <small>{{ filtered(d).length }}</small>
+              </h2>
+              <div class="filters">
+                <select
+                  aria-label="Filter by recording"
+                  [value]="clip()"
+                  (change)="filterClip($any($event.target).value)"
                 >
-                  <small>{{ timecode(e) }}</small>{{ e.action }}
-                </button>
-              } @empty {
-                <p>No recorded events.</p>
-              }
+                  <option value="">All recordings</option>
+                  @for (n of sources(d); track n) {
+                    <option [value]="n">
+                      {{ n ? "Follow-up " + n : "Initial" }}
+                    </option>
+                  }
+                </select>
+              </div>
+              <div class="events">
+                @for (e of filtered(d); track e.id) {
+                  <button
+                    class="event"
+                    [class.chosen]="event()?.id === e.id"
+                    (click)="seek(e)"
+                  >
+                    <i></i
+                    ><span
+                      ><small>{{ timecode(e) }}</small
+                      >{{ e.action }}</span
+                    >
+                    @if (event()?.id === e.id) {
+                      <bb-icon name="pulse" />
+                    }
+                  </button>
+                } @empty {
+                  <p>No recorded events.</p>
+                }
+              </div>
             </article>
-            <article>
+            <article class="viewer">
+              <h2>
+                <bb-icon name="video" />Recording
+                <small>{{ event() ? timecode(event()) : "" }}</small>
+              </h2>
+              @if (event(); as e) {
+                @if (e.after.subtotal != null) {
+                  <div class="quote">
+                    @for (k of amounts; track k) {
+                      <div>
+                        <small>{{ k }}</small><b>{{ value(k, e.after[k]) }}</b>
+                        @if (delta(e, k); as difference) {
+                          <span>{{ difference }}</span>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              }
               @if (d.sources) {
                 <video
+                  (loadedmetadata)="position($event.target)"
+                  playsinline
                   controls
                   [src]="'/api/runs/' + id + '/video/' + (event()?.source || 0)"
                 ></video>
               }
               @if (event(); as e) {
-                <h2>{{ e.screen }} · {{ e.action }}</h2>
-                @for (k of keys(e.after); track k) {
+                <h2 class="obs">
+                  {{ e.action }} <small>{{ e.screen }}</small>
+                </h2>
+                <div class="fact labels">
+                  <span>Field</span><span>Before</span><i></i><span>After</span>
+                </div>
+                @for (k of fields(e); track k) {
                   @if (k !== "visible") {
-                    <div class="fact">
+                    <div
+                      class="fact"
+                      [class.changed]="e.before[k] !== e.after[k]"
+                    >
                       <span>{{ k }}</span><span>{{
                         value(k, e.before[k])
                       }}</span
-                      >→ <b>{{ value(k, e.after[k]) }}</b>
+                      ><bb-icon name="arrow" />
+                      <b>{{ value(k, e.after[k]) }}</b>
                     </div>
                   }
                 }
@@ -242,9 +404,19 @@ import { bootstrapApplication } from "@angular/platform-browser";
           </div>
         }
         @if (tab() === "Rules") {
-          @for (r of d.spec.rules; track r.id) {
+          <label class="search"
+            ><bb-icon name="search" /><input
+              type="search"
+              placeholder="Find a rule by ID or keyword"
+              aria-label="Search rules"
+              [value]="query()"
+              (input)="query.set($any($event.target).value)"
+          /></label>
+          @for (r of rules(d); track r.id) {
             <article>
-              <h3>{{ r.status }} · {{ r.scope }}</h3>
+              <h3>
+                <code>{{ r.id }}</code> {{ r.status }} · {{ r.scope }}
+              </h3>
               <h2>{{ r.predicate }} → {{ r.effect }}</h2>
               <p>{{ r.assumption }}</p>
               @for (ref of r.evidence.concat(r.conflicts); track $index) {
@@ -257,6 +429,8 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 <pre>{{ format(r) }}</pre>
               </details>
             </article>
+          } @empty {
+            <p>No matching rules.</p>
           }
           <details>
             <summary>Changes in this revision</summary>
@@ -300,9 +474,12 @@ import { bootstrapApplication } from "@angular/platform-browser";
         @if (tab() === "Results") {
           @for (summary of d.scores; track $index) {
             <article>
-              <h2>Frozen comparison · {{ summary.total }} scenarios</h2>
+              <h2>
+                <bb-icon name="Results" />Frozen comparison ·
+                {{ summary.total }} scenarios
+              </h2>
               @for (arm of keys(summary.arms); track arm) {
-                <div class="bar">
+                <div class="bar" [class.primary]="arm === d.meta.arm">
                   <span>{{ names[arm] }}</span><progress
                     [value]="summary.arms[arm]"
                     [max]="summary.total"
@@ -367,11 +544,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
           @if (d.active) {
             <button (click)="act('cancel')">Cancel run</button>
           } @else {
-            @if (d.meta.state === "frozen") {
-              <a class="new" [href]="'/api/runs/' + id + '/export'"
-                >Export backend ↓</a
-              >
-            } @else {
+            @if (d.meta.state !== "frozen") {
               <form (submit)="restart($event)">
                 @if (d.meta.state === "awaiting-evidence") {
                   <input type="file" name="video" />
@@ -400,6 +573,56 @@ import { bootstrapApplication } from "@angular/platform-browser";
     </main>`,
 })
 class App {
+  focused = signal(false);
+  unfocus() {
+    this.drawer.set(false);
+    this.focused.set(false);
+  }
+  amounts = ["subtotal", "discount", "tax", "total"];
+  delta(e: any, k: string) {
+    const a = e.before[k],
+      b = e.after[k];
+    if (typeof a !== "number" || typeof b !== "number" || a === b) return "";
+    return (b > a ? "+" : "−") + this.value(k, Math.abs(b - a));
+  }
+  filterClip(source: string) {
+    this.clip.set(source);
+    const first = this.filtered(this.detail())[0];
+    if (first) this.seek(first);
+  }
+  drawer = signal(false);
+  query = signal("");
+  clip = signal("");
+  percent = (score: any) =>
+    Math.round((score.passed * 1000) / score.total) / 10;
+  sources = (d: any) => [
+    ...new Set<number>(d.events.map((e: any) => e.source || 0)),
+  ];
+  filtered = (d: any) =>
+    d.events.filter(
+      (e: any) => !this.clip() || String(e.source || 0) === this.clip(),
+    );
+  rules(d: any) {
+    const rules = d.spec.rules || [];
+    const term = this.query().trim().toLowerCase();
+    if (!term) return rules;
+    const exact = rules.find((r: any) => r.id.toLowerCase() === term);
+    if (exact) return [exact];
+    return rules.filter((r: any) =>
+      [r.id, r.scope, r.status, r.predicate, r.effect, r.assumption]
+        .join(" ")
+        .toLowerCase()
+        .includes(term),
+    );
+  }
+  fields(e: any) {
+    const rank = (key: string) => {
+      const i = this.amounts.indexOf(key);
+      return i < 0 ? this.amounts.length : i;
+    };
+    return Object.keys(e.after).sort((a, b) => rank(a) - rank(b));
+  }
+
   names: any = { A: "Brief only", B: "Observation", C: "Investigation" };
   descriptions: any = {
     A: "Use the task description alone.",
@@ -424,7 +647,9 @@ class App {
   keys = Object.keys;
   format = (v: any) => JSON.stringify(v, null, 2);
   elapsed = (m: any) =>
-    Math.round(m.elapsed_seconds ?? m.updated - m.started) + "s";
+    this.duration(Math.round(m.elapsed_seconds ?? m.updated - m.started));
+  duration = (s: number) =>
+    (s >= 60 ? Math.floor(s / 60) + "m " : "") + (s % 60) + "s";
   budget = signal<any>(null);
   constructor() {
     this.list();
@@ -447,7 +672,10 @@ class App {
       return;
     }
     const data = await res.json();
-    if (id === this.id) this.detail.set(data);
+    if (id === this.id) {
+      this.detail.set(data);
+      if (!this.event() && data.events.length) this.event.set(data.events[0]);
+    }
   }
   select(id: string) {
     this.create();
@@ -466,6 +694,10 @@ class App {
     });
   }
   create() {
+    this.unfocus();
+    this.clip.set("");
+    this.query.set("");
+    window.scrollTo(0, 0);
     this.stream?.close();
     this.id = "";
     location.hash = "";
@@ -530,7 +762,7 @@ class App {
   }
   value(k: string, n: any) {
     if (n === undefined) return "—";
-    return ["subtotal", "total", "tax", "discount", "price"].includes(k) &&
+    return [...this.amounts, "price", "confirmed-sales"].includes(k) &&
       typeof n === "number"
       ? "$" + (n / 100).toFixed(2)
       : String(n);
@@ -568,20 +800,34 @@ class App {
   }
   link(id: string) {
     const e = this.detail().events.find((v: any) => v.id === id);
-    if (e) this.seek(e);
+    if (e) {
+      this.clip.set("");
+      this.seek(e);
+      window.scrollTo(0, 0);
+    }
+  }
+  position(v: HTMLVideoElement) {
+    const e = this.event();
+    if (!v.readyState || !e) return;
+    v.pause();
+    v.currentTime =
+      (e.start_ms + Math.min(900, (e.end_ms - e.start_ms) / 2)) / 1000;
   }
   seek(e: any) {
     this.event.set(e);
     this.tab.set("Evidence");
-    setTimeout(() => {
+    requestAnimationFrame(() => {
       const v = document.querySelector("video");
-      document
-        .querySelector(".event.chosen")
-        ?.scrollIntoView({ block: "nearest" });
-      if (v)
-        v.currentTime =
-          (e.start_ms + Math.min(900, (e.end_ms - e.start_ms) / 2)) / 1000;
-    }, 60);
+      const row = document.querySelector<HTMLElement>(".event.chosen");
+      const list = row?.parentElement;
+      if (row && list) {
+        const top =
+          row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+        if (top < 0 || top + row.offsetHeight > list.clientHeight)
+          list.scrollTop += top - list.clientHeight / 2 + row.offsetHeight / 2;
+      }
+      if (v) this.position(v);
+    });
   }
 }
 bootstrapApplication(App);
