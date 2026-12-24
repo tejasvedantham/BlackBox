@@ -2,10 +2,11 @@ import "@angular/compiler";
 import { Component, signal } from "@angular/core";
 import { bootstrapApplication } from "@angular/platform-browser";
 
+import { Diagrams } from "./diagrams";
 import { Icon } from "./visuals";
 
 @Component({
-  imports: [Icon],
+  imports: [Icon, Diagrams],
   host: {
     "[class.focused]": "focused()",
     "(window:keydown.escape)": "unfocus()",
@@ -407,6 +408,14 @@ import { Icon } from "./visuals";
           </details>
         }
         @if (tab() === "Model") {
+          @if (d.meta.state === "frozen") {
+            <bb-diagrams [detail]="d" (evidence)="link($event)" />
+          } @else {
+            <p>
+              Diagrams are available after the backend is verified and frozen.
+            </p>
+          }
+          <h2>Inferred model</h2>
           <article>
             <h2>Proposed relationships</h2>
             @for (n of d.spec.entities; track n.name) {

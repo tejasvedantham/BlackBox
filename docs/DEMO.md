@@ -120,3 +120,15 @@ This checks the full screen inventory pass and every scheduled event clip. It re
 ## Inspect the candidate inputs
 
 With a candidate running, open [the public action schemas](http://127.0.0.1:8400/contracts). The bridge generates these from Pydantic models for the six pilot operations or eleven extended operations. They describe the public client contract. The frozen services accept JSON dictionaries and implement their own checks. The bridge forwards invalid test cases unchanged so the score includes each service’s actual rejection behavior.
+
+## Explore a reconstructed backend
+
+Open **Model** on a frozen run with Docker running. The first visit starts a disposable, network-disabled copy of the verified service, creates synthetic orders and inspects the resulting SQLite schema. The dashboard caches the structural results in memory by export digest and scenario set. The live demo databases, scored exports and credentials are outside the container.
+
+- **Architecture** groups the route, generated functions and tables reached by the selected sample request. Select a function to see source lines.
+- **Database ERD** reads table columns, primary keys and declared foreign keys from SQLite. Select a field for constraints or drag table headers to rearrange relationships. The fixture stores JSON in one records table.
+- **Sequence** shows calls and SQL operations from a sample request in execution order. Try submit and cancel, or invoice and pay on an extended service. Select a grouped step to inspect its individual calls. Drag participant headers horizontally to adjust spacing.
+
+Use the zoom controls, drag empty space to pan, or use arrow keys with the canvas focused. **Fit** keeps the current layout. **Reset** restores the original positions. Focus mode makes the diagram taller.
+
+The trace captures up to 120 steps per request and groups adjacent calls. It observes Python functions in service.py and recognizes common SQL statements issued through SQLAlchemy. It can miss dynamic SQL and unexercised branches. SQLite only reports declared constraints. The inferred model remains below the diagrams. Related recording links use matching entity or operation names from that specification and are contextual evidence for the workflow, not a recording of internal calls.

@@ -837,3 +837,214 @@ app-root.focused {
     display: none;
   }
 }
+
+/* Backend inspection */
+bb-diagrams {
+  display: block;
+  min-width: 0;
+  margin-bottom: 32px;
+}
+.diagram-tabs,
+.diagram-tools,
+.diagram-tools div,
+.inspector > div {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.diagram-tabs {
+  margin-bottom: 16px;
+  gap: 6px;
+}
+.diagram-tabs button,
+.diagram-tools button,
+.retry {
+  padding: 6px 11px;
+  font-size: 13px;
+  border-radius: 5px;
+}
+.diagram-tabs button:hover,
+.diagram-tools button:hover,
+.object-row:hover,
+.message:hover,
+.retry {
+  background: #eceee9;
+}
+.diagram-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: white;
+}
+.diagram-panel {
+  border: 1px solid #d8dad4;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.diagram-tools,
+.inspector > div {
+  justify-content: space-between;
+}
+.diagram-tools {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.diagram-tools select {
+  margin: 0;
+  width: auto;
+  max-width: 100%;
+  padding: 5px 10px;
+}
+.diagram-tools button {
+  padding: 5px 9px;
+}
+.canvas {
+  height: clamp(415px, 60vh, 710px);
+  background: #f7f7f4;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  position: relative;
+  user-select: none;
+}
+.focused .canvas {
+  height: calc(100dvh - 295px);
+}
+.canvas:active,
+.canvas .object-title:active {
+  cursor: grabbing;
+}
+.paper {
+  transform-origin: 0 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.paper > svg,
+.object,
+.message {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.object {
+  background: white;
+  border-radius: 6px;
+  outline: 1px solid #b8bbb3;
+  overflow: hidden;
+}
+.object.active {
+  outline: 2px solid var(--accent);
+}
+.object-title,
+.object-row {
+  width: 100%;
+  display: flex;
+  text-align: left;
+  padding: 0 12px;
+}
+.object-title {
+  flex-direction: column;
+  justify-content: center;
+  height: 54px;
+  cursor: grab;
+  background: #262825;
+  color: white;
+}
+.object-title small {
+  font-size: 11px;
+  color: #c4c9c1;
+}
+.object-title b {
+  font-size: 16px;
+  font-weight: 550;
+}
+.object-row {
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  height: 25px;
+  border-top: 1px solid #edeee9;
+  font: 12px var(--mono);
+}
+.object-row small {
+  font-size: 11px;
+}
+.object-row span,
+.object-row small,
+.object-title b,
+.message {
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.object-row small {
+  flex: none;
+  max-width: 48%;
+}
+.object-row.selected-row,
+.message.selected-row {
+  color: var(--accent);
+  background: #fff0e9;
+}
+.message {
+  background: #f7f7f4;
+  font: 12px var(--mono);
+  transform: translateX(-50%);
+  padding: 5px;
+  max-width: 212px;
+}
+.message small {
+  font: 11px var(--mono);
+  margin-right: 8px;
+  color: var(--accent);
+}
+.hint,
+.inspector {
+  border-top: 1px solid var(--line);
+  padding: 11px 16px;
+  font-size: 13px;
+}
+.hint,
+bb-diagrams .caption {
+  color: var(--muted);
+  font-size: 12px;
+}
+.inspector {
+  overflow-wrap: anywhere;
+}
+.inspector p {
+  white-space: pre-line;
+  max-height: 140px;
+  overflow: auto;
+}
+.inspector pre {
+  max-height: 185px;
+  margin: 8px 0;
+  padding: 10px;
+}
+.inspector > div button {
+  font-size: 20px;
+  padding: 0 8px;
+}
+.inspector > small {
+  display: block;
+  margin: 10px 0 4px;
+}
+@media (max-width: 600px) {
+  .diagram-tabs button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .diagram-tools {
+    padding: 6px;
+  }
+  .diagram-tools select {
+    width: 100%;
+  }
+  .diagram-tools div {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

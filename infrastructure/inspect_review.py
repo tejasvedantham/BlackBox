@@ -77,6 +77,36 @@ def inspect(uid):
             for width in (1440, 390):
                 page.set_viewport_size(dict(width=width, height=860))
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.set_viewport_size(dict(width=1440, height=980))
+            click("Model")
+            canvas = page.locator(".canvas")
+            expect(canvas).to_be_visible(timeout=30000)
+            expect(canvas).to_contain_text("POST /action/submit")
+            click("Zoom in")
+            click("Fit")
+            click("Database ERD")
+            table = page.locator(".object-title").first
+            expect(table).to_be_visible()
+            table.click()
+            expect(page.locator(".inspector")).to_be_visible()
+            click("Close details")
+            pos = table.bounding_box()
+            page.mouse.move(pos["x"] + 20, pos["y"] + 12)
+            page.mouse.down()
+            page.mouse.move(pos["x"] + 52, pos["y"] + 12, steps=4)
+            page.mouse.up()
+            page.wait_for_function(
+                "x => document.querySelector('.object-title').getBoundingClientRect().x > x",
+                arg=pos["x"] + 25,
+            )
+            click("Reset")
+            click("Sequence")
+            page.get_by_label("Sample request").select_option(index=0)
+            expect(canvas).to_contain_text("POST /action/customer")
+            page.locator(".message").nth(1).click()
+            expect(page.locator(".inspector pre")).to_contain_text("call")
+            page.set_viewport_size(dict(width=390, height=860))
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert not errors, errors
             print("Results, failure inspection, recorded rule seek and layout checked")
             browser.close()
