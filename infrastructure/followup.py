@@ -14,22 +14,28 @@ from playwright.sync_api import expect, sync_playwright
 def record(cutoff):
     folder = ROOT / "recordings"
     folder.mkdir(exist_ok=True)
-    target = folder / f"boundary-{cutoff}.mp4"
+    target = folder / (f"boundary-{cutoff}.mp4" if cutoff is not None else "basket-study.mp4")
     if target.exists():
         raise FileExistsError(target)
     with tempfile.TemporaryDirectory(dir=ROOT / ".venv") as raw, sync_playwright() as api:
         tmp = Path(raw)
         store = Store(tmp / "quotes.sqlite")
         store.call("customer", id="OAK", name="Oak Trading", tier="Gold")
-        for i in range(3):
-            store.call(
-                "product",
-                id=str(i),
-                name="Sample " + str(i + 1),
-                category="Supply",
-                stock=10,
-                price=cutoff + i - 1,
-            )
+        if cutoff is None:
+            store.call("customer", id="ASH", name="Ash & Co", tier="Standard")
+            store.call("customer", id="ELM", name="Elm Market", tier="Silver")
+            for sku, name, price in [("B1", "Bench", 24000), ("L1", "Lamp", 8000)]:
+                store.call("product", id=sku, name=name, category="Supply", stock=12, price=price)
+        else:
+            for i in range(3):
+                store.call(
+                    "product",
+                    id=str(i),
+                    name="Sample " + str(i + 1),
+                    category="Supply",
+                    stock=10,
+                    price=cutoff + i - 1,
+                )
 
         def route(req):
             url = req.request.url
@@ -49,12 +55,26 @@ def record(cutoff):
         page.goto("http://127.0.0.1:8000/")
         page.get_by_role("button", name="+ New order").click()
         page.locator("section select").select_option("OAK")
-        for i in range(3):
-            field = page.get_by_label(f"Sample {i + 1} quantity")
-            field.fill("1")
-            expect(page.get_by_role("button", name="Submit order")).to_be_enabled()
-            page.wait_for_timeout(5200)
-            field.fill("0")
+        if cutoff is None:
+            for buyer, benches, lamps in [
+                ("OAK", 3, 6),
+                ("OAK", 3, 0),
+                ("OAK", 0, 5),
+                ("ASH", 5, 0),
+                ("ELM", 5, 0),
+            ]:
+                page.locator("section select").select_option(buyer)
+                page.get_by_label("Bench quantity").fill(str(benches))
+                page.get_by_label("Lamp quantity").fill(str(lamps))
+                expect(page.get_by_role("button", name="Submit order")).to_be_enabled()
+                page.wait_for_timeout(4800)
+        else:
+            for i in range(3):
+                field = page.get_by_label(f"Sample {i + 1} quantity")
+                field.fill("1")
+                expect(page.get_by_role("button", name="Submit order")).to_be_enabled()
+                page.wait_for_timeout(5200)
+                field.fill("0")
         page.close()
         subprocess.run(
             [
@@ -80,6 +100,11 @@ def record(cutoff):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("cutoff", type=Decimal, help="Suggested subtotal in dollars")
+    parser.add_argument(
+        "cutoff",
+        nargs="?",
+        type=Decimal,
+        help="Suggested subtotal in dollars. Omit to compare baskets and tiers.",
+    )
     args = parser.parse_args()
-    print(record(int(args.cutoff * 100)))
+    print(record(int(args.cutoff * 100) if args.cutoff is not None else None))
