@@ -78,3 +78,15 @@ def test_sdk_contract(tmp_path, monkeypatch):
         ("POST", "/v1/responses"),
         ("DELETE", "/v1/files/file-test"),
     ]
+
+
+def test_bounded_frames(tmp_path):
+    from blackbox.evidence import media
+    from blackbox.sampling import sample
+
+    path = video(tmp_path)
+    parts, bound = sample(path, media(path)["duration"])
+    frames = [part for part in parts if part["type"] == "input_image"]
+    assert 0 < len(frames) <= 64
+    assert frames[0]["image_url"].startswith("data:image/jpeg;base64,")
+    assert bound >= 2500 * len(frames)

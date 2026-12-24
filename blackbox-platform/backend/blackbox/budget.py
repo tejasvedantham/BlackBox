@@ -4,7 +4,6 @@ import sqlite3
 from contextlib import closing
 from uuid import uuid4
 
-
 APPLICATION_LIMIT_CENTS = 2000
 
 

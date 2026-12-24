@@ -15,6 +15,11 @@ p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
 p.add_argument("--resume")
 p.add_argument("--batch")
+p.add_argument(
+    "--sampled",
+    action="store_true",
+    help="Use bounded timestamped frames and any audio instead of hosted video reads",
+)
 p.add_argument("--extended", action="store_true")
 p.add_argument("--finish", action="store_true")
 args = p.parse_args()
@@ -32,6 +37,11 @@ run = (
     if args.resume
     else Run(args.arm, args.live, Limits(cents=args.budget_cents))
 )
+if args.sampled:
+    if not args.live or args.command != "run" or args.resume:
+        p.error("Select sampled mode on a new live run only")
+    run.meta.update(sampled=True, prompt_version="2-sampled")
+    run.stage("sampled")
 if args.local_ocr and not args.resume:
     run.meta.update(provider="local", model="Vision + arithmetic grid")
     run.stage("offline")

@@ -10,6 +10,7 @@ from .budget import Ledger
 from .credentials import key as api_key
 from .evidence import media
 from .protocol import MODEL, digest, save
+from .sampling import sample
 
 
 class Astra:
@@ -28,7 +29,9 @@ class Astra:
     def __call__(self, schema, prompt, path=None):
         run = self.run
         run.check()
-        source = media(path)["digest"] if path else None
+        info = media(path) if path else {}
+        source = info.get("digest")
+        sampled = path and run.meta.get("sampled")
         if source and source not in run.meta["inputs"] and run.path not in path.parents:
             raise ValueError("Unapproved recording")
         instructions = (
@@ -43,7 +46,14 @@ class Astra:
             return schema.model_validate_json(cache.read_text())
         # Reserve long-context input at full model capacity plus bounded output.
         max_out = 9000 if path else 24000
-        input_bound = 1050000 if path else len((instructions + prompt).encode()) + 4096
+        parts = [dict(type="input_text", text=prompt + "\nReturn JSON only.")]
+        input_bound = len((instructions + prompt).encode()) + 4096
+        if sampled:
+            extra, bound = sample(path, info["duration"])
+            parts.extend(extra)
+            input_bound += bound
+        elif path:
+            input_bound = 1050000
         reservation = math.ceil((input_bound * 16 + max_out * 60) / 10000)
         if run.meta.get("remote_file"):
             raise RuntimeError("Remote cleanup pending before another request")
@@ -59,11 +69,10 @@ class Astra:
         timeout = min(600, run.limits.seconds - run.elapsed())
         if timeout <= 0:
             raise TimeoutError("Request deadline")
-        parts = [dict(type="input_text", text=prompt + "\nReturn JSON only.")]
         tools = []
         upload = None
         try:
-            if path:
+            if path and not sampled:
                 upload = self.client.files.create(file=path, purpose="user_data", timeout=timeout)
                 run.meta["remote_file"] = upload.id
                 run.stage("uploaded")
@@ -97,7 +106,11 @@ class Astra:
             run.check()
             if response.status != "completed":
                 raise ValueError("Incomplete model response")
-            if path and not any(o.type == "video_read_call" for o in response.output):
+            if (
+                path
+                and not sampled
+                and not any(o.type == "video_read_call" for o in response.output)
+            ):
                 raise ValueError("Video read not confirmed")
             parsed = schema.model_validate_json(response.output_text)
             save(cache, parsed.model_dump())
