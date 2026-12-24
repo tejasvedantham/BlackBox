@@ -1,0 +1,79 @@
+"""Verify SDK serialization against a network-free transport, always with a dummy key."""
+
+import json
+
+import httpx
+from blackbox.evidence import Events
+from blackbox.protocol import Limits, Run
+from blackbox.provider import Astra
+from openai import OpenAI
+from test_evidence import video
+
+
+def test_sdk_contract(tmp_path, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-transport")
+    run = Run("B", True, Limits(cents=2500), tmp_path)
+    path = video(run.path)
+    actions = []
+
+    def handle(req):
+        assert req.url.host == "localhost"
+        actions.append((req.method, req.url.path))
+        if req.method == "DELETE":
+            return httpx.Response(200, json={"id": "file-test", "object": "file", "deleted": True})
+        if req.url.path == "/v1/files":
+            assert b"user_data" in req.content
+            return httpx.Response(
+                200,
+                json={
+                    "id": "file-test",
+                    "object": "file",
+                    "purpose": "user_data",
+                    "bytes": 12,
+                    "filename": "test.mp4",
+                    "created_at": 1,
+                    "status": "processed",
+                },
+            )
+        body = json.loads(req.content)
+        assert body["tools"] == [{"type": "video_read", "execution": "server"}]
+        assert body["store"] is False
+        assert body["input"][0]["content"][0] == {
+            "type": "input_video_reference",
+            "execution": "server",
+            "file_id": "file-test",
+        }
+        return httpx.Response(
+            200,
+            json={
+                "id": "resp_test",
+                "created_at": 1,
+                "object": "response",
+                "model": "gpt-6.3-astra",
+                "status": "completed",
+                "output": [
+                    {"type": "video_read_call", "id": "v1", "status": "completed"},
+                    {
+                        "id": "msg_1",
+                        "type": "message",
+                        "role": "assistant",
+                        "status": "completed",
+                        "content": [
+                            {"type": "output_text", "text": '{"events":[]}', "annotations": []}
+                        ],
+                    },
+                ],
+                "usage": {"input_tokens": 5, "output_tokens": 8, "total_tokens": 13},
+            },
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(handle)) as http:
+        client = OpenAI(
+            api_key="dummy", base_url="http://localhost/v1", max_retries=0, http_client=http
+        )
+        assert Astra(run, client)(Events, "read sample", path).events == []
+    assert actions == [
+        ("POST", "/v1/files"),
+        ("POST", "/v1/responses"),
+        ("DELETE", "/v1/files/file-test"),
+    ]
