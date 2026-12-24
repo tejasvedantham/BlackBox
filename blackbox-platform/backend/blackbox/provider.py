@@ -101,6 +101,11 @@ class Astra:
             save(cache, parsed.model_dump())
             return parsed
         except APIError as exc:
+            # Rejected requests produced no inference. Retain holds on uncertain failures.
+            if getattr(exc, "status_code", None) in {400, 401, 403, 404, 413, 422, 429}:
+                ledger.charge(token, 0)
+                run.settle(0, reservation)
+            run.stage("request-rejected", str(getattr(exc, "param", None))[:80])
             raise RuntimeError(
                 f"OpenAI request failed ({type(exc).__name__}, {getattr(exc, 'status_code', None)}, {getattr(exc, 'code', None)})"
             ) from None

@@ -50,3 +50,17 @@ def test_batch(tmp_path):
     y.hold(18)
     with pytest.raises(ValueError):
         x.hold(5)
+
+
+def test_total_across_batches(tmp_path):
+    from blackbox.budget import Ledger
+
+    x = Ledger(tmp_path, "one", 2000)
+    y = Ledger(tmp_path, "two", 3000)
+    token = x.hold(1824)
+    with pytest.raises(ValueError, match="Application-wide"):
+        y.hold(177)
+    x.charge(token, 12)
+    y.hold(1988)
+    with pytest.raises(ValueError, match="Application-wide"):
+        x.hold(1)
