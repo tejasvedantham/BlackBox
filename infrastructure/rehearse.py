@@ -57,7 +57,7 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
             save(folder / "fixture-events.json", events)
             meta.update(
                 state="frozen",
-                title=f"Pilot {arm} · replay",
+                title=f"{'Extended' if meta.get('extended') else 'Pilot'} {arm} · replay",
                 replay=True,
                 output_digest=info["digest"],
             )
@@ -84,12 +84,21 @@ if __name__ == "__main__":
     from evaluation.score import evaluate
     from evaluation.seal import seal
 
-    seal(WORK / "private" / "pilot-v1.json")
     parser = argparse.ArgumentParser()
-    parser.add_argument("--astra", action="store_true")
-    astra = parser.parse_args().astra
-    path = ROOT / "examples" / ("astra-pilot.zip" if astra else "pilot-replay.zip")
-    ids = restore(path=path, expected=ASTRA if astra else EXPECTED)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--astra", action="store_true")
+    group.add_argument("--archive", type=Path, help="Synthetic replay archive with a known digest")
+    parser.add_argument("--sha256")
+    args = parser.parse_args()
+    if bool(args.archive) != bool(args.sha256):
+        parser.error("Use --archive together with --sha256")
+    path = args.archive or ROOT / "examples" / (
+        "astra-pilot.zip" if args.astra else "pilot-replay.zip"
+    )
+    ids = restore(path=path, expected=args.sha256 or (ASTRA if args.astra else EXPECTED))
+    with zipfile.ZipFile(path) as archive:
+        extended = json.loads(archive.read("summary.json"))["total"] == 150
+    seal(WORK / "private" / ("extended-v1.json" if extended else "pilot-v1.json"), extended)
     report = evaluate(ids)
     with zipfile.ZipFile(path) as archive:
         counts = json.loads(archive.read("summary.json"))["arms"]

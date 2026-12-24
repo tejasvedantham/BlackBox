@@ -18,8 +18,13 @@ def export(ids, target, synthetic_live=False):
     with zipfile.ZipFile(target, "x", zipfile.ZIP_DEFLATED) as out:
         for arm, uid in zip("ABC", ids, strict=True):
             files, m = frozen(WORK, uid)
-            if arm != m["arm"] or m["provider"] != report["provider"] or m.get("extended"):
-                raise ValueError("Expected matching synthetic pilot runs")
+            if (
+                arm != m["arm"]
+                or m["provider"] != report["provider"]
+                or report["arms"][arm]["id"] != uid
+                or report["denominator"] != (150 if m.get("extended") else 40)
+            ):
+                raise ValueError("Expected matching synthetic runs")
             src = WORK / uid
             section = report["arms"][arm]
             summaries[arm] = {
