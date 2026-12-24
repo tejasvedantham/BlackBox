@@ -70,8 +70,13 @@ def inspect(uid):
             search.clear()
             expect(page.locator("article h3 code").last).to_be_visible()
             page.locator("article .chip").last.click()
-            expect(page.locator("video")).to_be_visible()
-            page.wait_for_function("document.querySelector('video').currentTime>0")
+            expect(page.locator(".event.chosen")).to_be_visible()
+            if any((WORK / uid).glob("source-*")):
+                expect(page.locator("video")).to_be_visible()
+                page.wait_for_function("document.querySelector('video').currentTime>0")
+            else:
+                expect(page.locator("video")).to_have_count(0)
+                expect(page.get_by_text("Observation details", exact=True)).to_be_visible()
             page.wait_for_timeout(200)
             page.screenshot(path=WORK / "evidence.png")
             for width in (1440, 390):
@@ -108,7 +113,7 @@ def inspect(uid):
             page.set_viewport_size(dict(width=390, height=860))
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             assert not errors, errors
-            print("Results, failure inspection, recorded rule seek and layout checked")
+            print("Results, failure inspection, evidence links, diagrams and layout checked")
             browser.close()
     finally:
         proc.terminate()

@@ -21,6 +21,11 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
     ids = []
     with zipfile.ZipFile(path) as replay:
         summary = json.loads(replay.read("summary.json"))
+        # B and C share the initial recording. The shipped archives store
+        # follow-ups in capture order, but the initial clip may sort after them.
+        initial = {
+            Path(n).stem for n in replay.namelist() if n.startswith("B/") and n.endswith(".jsonl")
+        }
         for arm in "ABC":
             info = summary["arms"][arm]
             uid = info["id"]
@@ -42,7 +47,8 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
                 f.write(blob)
             stored.chmod(0o400)
             events = []
-            for name in replay.namelist():
+            source = 0
+            for name in sorted(replay.namelist(), key=lambda n: Path(n).stem not in initial):
                 if not name.startswith(arm + "/"):
                     continue
                 if name.endswith(".jsonl"):
@@ -51,7 +57,11 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
                         raise ValueError("Invalid clip digest")
                     (folder / clip).mkdir()
                     (folder / clip / "events.jsonl").write_bytes(replay.read(name))
-                    events.extend(json.loads(line) for line in replay.read(name).splitlines())
+                    events.extend(
+                        {**json.loads(line), "source": source}
+                        for line in replay.read(name).splitlines()
+                    )
+                    source += 1
                 elif name.endswith(".json"):
                     save(folder / Path(name).name, json.loads(replay.read(name)))
             save(folder / "fixture-events.json", events)
