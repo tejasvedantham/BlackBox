@@ -35,3 +35,17 @@ def test_env_local(tmp_path, monkeypatch):
     assert key(env) == "example-only" and not os.getenv("OPENAI_API_KEY")
     monkeypatch.setenv("OPENAI_API_KEY", "override")
     assert key(env) == "override"
+
+
+def test_batch(tmp_path):
+    from blackbox.budget import Ledger
+
+    x = Ledger(tmp_path, "pilot", 25)
+    y = Ledger(tmp_path, "pilot", 25)
+    t = x.hold(18)
+    with pytest.raises(ValueError):
+        y.hold(18)
+    x.charge(t, 3)
+    y.hold(18)
+    with pytest.raises(ValueError):
+        x.hold(5)

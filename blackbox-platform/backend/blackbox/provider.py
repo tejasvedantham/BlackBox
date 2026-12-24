@@ -2,8 +2,9 @@
 
 from .credentials import key as api_key
 
-import json, math, time, os
-from openai import OpenAI
+import json, math, time
+from .budget import Ledger
+from openai import OpenAI, APIError
 from .protocol import MODEL, digest, save
 from .evidence import media
 
@@ -39,6 +40,8 @@ class Astra:
         max_out = 24000
         reservation = math.ceil((1050000 * 16 + max_out * 60) / 10000)
         run.reserve(reservation)
+        ledger = Ledger(run.path.parent, run.meta.get("batch", run.id), run.limits.cents)
+        token = ledger.hold(reservation)
         timeout = min(600, run.limits.seconds - (time.time() - run.meta["started"]))
         if timeout <= 0:
             raise TimeoutError("Request deadline")
@@ -74,6 +77,7 @@ class Astra:
             run.meta.setdefault("usage", []).append(
                 dict(input=inp, output=out, estimated_cents=amount)
             )
+            ledger.charge(token, amount)
             run.settle(amount, reservation)
             run.check()
             if response.status != "completed":
@@ -83,6 +87,10 @@ class Astra:
             parsed = schema.model_validate_json(response.output_text)
             save(cache, parsed.model_dump())
             return parsed
+        except APIError as exc:
+            raise RuntimeError(
+                f"OpenAI request failed ({type(exc).__name__}, {getattr(exc, 'status_code', None)}, {getattr(exc, 'code', None)})"
+            ) from None
         finally:
             if upload:
                 self.client.files.delete(upload.id, timeout=30)
