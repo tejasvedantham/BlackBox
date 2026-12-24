@@ -21,6 +21,7 @@ EXTENDED_STEPS = [
     "reports",
     "second review",
     "manager rejection",
+    "sales report",
 ]
 
 
@@ -94,9 +95,14 @@ def extended_step(page, action):
         button("Pay")
         result = status()
         return [result, balance()]
-    if action == "reports":
+    if action in ("reports", "sales report"):
+        if action == "sales report":
+            role("sales")
         click("Reports")
         expect(page.get_by_role("heading", name="Reports", exact=True)).to_be_visible()
+        page.locator("section .stats article, section [role=alert]").first.wait_for()
+        if page.get_by_role("alert").count():
+            return {"error": page.get_by_role("alert").inner_text()}
         expect(page.locator("section .stats article")).to_have_count(5)
         return page.locator("section .stats article").all_inner_texts()
     raise ValueError(action)

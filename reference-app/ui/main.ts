@@ -17,7 +17,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
             >Act as<select
               aria-label="Role"
               #role
-              (change)="actor = role.value; message.set('')"
+              (change)="changeRole(role.value)"
             >
               <option>sales</option>
               <option>manager</option>
@@ -90,6 +90,11 @@ import { bootstrapApplication } from "@angular/platform-browser";
           </table>
         } @else if (extended() && extra.includes(view())) {
           @if (view() === "Reports") {
+            @if (report().error) {
+              <p role="alert">{{ report().error }}</p>
+            } @else if (report().loading) {
+              <p>Loading report…</p>
+            } @else {
             <div class="stats">
               @for (k of reportKeys; track k) {
                 <article>
@@ -100,6 +105,7 @@ import { bootstrapApplication } from "@angular/platform-browser";
                 </article>
               }
             </div>
+            }
           } @else if (view() === "Payments") {
             <table>
               <thead>
@@ -389,13 +395,25 @@ class App {
       return { error: "Service unavailable" };
     }
   }
+  private reportRequest = 0;
+  async refreshReport() {
+    const request = ++this.reportRequest;
+    this.report.set({ loading: true });
+    const result = await this.call("report");
+    if (request === this.reportRequest) this.report.set(result);
+  }
+  changeRole(actor: string) {
+    this.actor = actor;
+    this.message.set("");
+    this.refreshReport();
+  }
   async load() {
     const r = await this.call("snapshot");
     if (r.error) this.message.set(r.error);
     else {
       this.extended.set(Array.isArray(r.invoices));
       this.data.set(r);
-      if (this.extended()) this.report.set(await this.call("report"));
+      if (this.extended()) await this.refreshReport();
     }
   }
   open(tab: string) {
