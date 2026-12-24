@@ -1,0 +1,82 @@
+"""Film controlled quotes in the reference UI without sharing internal state with BlackBox."""
+
+import argparse, subprocess, tempfile
+from decimal import Decimal
+from pathlib import Path
+from playwright.sync_api import sync_playwright, expect
+from meridian import Store
+from blackbox.protocol import ROOT
+
+
+def record(cutoff):
+    folder = ROOT / "recordings"
+    folder.mkdir(exist_ok=True)
+    target = folder / f"boundary-{cutoff}.mp4"
+    if target.exists():
+        raise FileExistsError(target)
+    with tempfile.TemporaryDirectory(dir=ROOT / ".venv") as raw, sync_playwright() as api:
+        tmp = Path(raw)
+        store = Store(tmp / "quotes.sqlite")
+        store.call("customer", id="OAK", name="Oak Trading", tier="Gold")
+        for i in range(3):
+            store.call(
+                "product",
+                id=str(i),
+                name="Sample " + str(i + 1),
+                category="Supply",
+                stock=10,
+                price=cutoff + i - 1,
+            )
+
+        def route(req):
+            url = req.request.url
+            if "/action/" in url:
+                req.fulfill(json=store.call(url.rsplit("/", 1)[1], **req.request.post_data_json))
+            else:
+                filename = url.split("/")[-1] or "index.html"
+                if filename not in ("index.html", "main.js", "styles.css"):
+                    req.abort()
+                    return
+                req.fulfill(path=ROOT / "reference-app/ui/dist" / filename)
+
+        browser = api.chromium.launch()
+        size = dict(width=1440, height=900)
+        page = browser.new_page(viewport=size, record_video_dir=tmp, record_video_size=size)
+        page.route("**/*", route)
+        page.goto("http://127.0.0.1:8000/")
+        page.get_by_role("button", name="+ New order").click()
+        page.locator("section select").select_option("OAK")
+        for i in range(3):
+            field = page.get_by_label(f"Sample {i + 1} quantity")
+            field.fill("1")
+            expect(page.get_by_role("button", name="Submit order")).to_be_enabled()
+            page.wait_for_timeout(5200)
+            field.fill("0")
+        page.close()
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-n",
+                "-i",
+                str(page.video.path()),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                str(target),
+            ],
+            check=True,
+        )
+        browser.close()
+    return target
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("cutoff", type=Decimal, help="Suggested subtotal in dollars")
+    args = parser.parse_args()
+    print(record(int(args.cutoff * 100)))

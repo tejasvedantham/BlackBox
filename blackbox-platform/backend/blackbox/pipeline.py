@@ -73,21 +73,24 @@ class Offline:
 def pipeline(run, paths, finish=False):
     try:
         arm = run.meta["arm"]
+        local = run.meta["provider"] == "local"
         live = run.meta["provider"] == "live"
         if arm == "A" and paths:
             raise ValueError("A cannot receive video")
         if arm != "C" and len(paths) > 1 or len(paths) > 4:
             raise ValueError("Too many recordings")
-        if live and arm != "A" and not paths:
+        if (live or local) and arm != "A" and not paths:
             raise ValueError("Recording required")
-        if not live and paths:
+        if not local and not live and paths:
             raise ValueError("Fixture mode cannot inspect recordings")
-        ask = Astra(run) if live else Offline(arm)
+        from .local import Local
+
+        ask = Astra(run) if live else Local(run) if local else Offline(arm)
         rows = []
         for i, path in enumerate(paths or [None]):
             if path:
-                rows.extend(extract(run, path, ask))
-            elif not live and arm != "A":
+                rows.extend(ask.extract(path) if local else extract(run, path, ask))
+            elif not live and not local and arm != "A":
                 rows = [
                     {
                         "id": "sample",
@@ -105,7 +108,7 @@ def pipeline(run, paths, finish=False):
             spec = infer(run, rows, ask, i)
             if not spec.questions:
                 break
-        if live and spec.questions and not finish:
+        if (live or local) and spec.questions and not finish:
             return None
         return generate(run, spec, rows, ask)
     except Exception as exc:

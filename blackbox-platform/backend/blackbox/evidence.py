@@ -180,6 +180,10 @@ def extract(run, path, ask):
         scan(start, min(start + 120000, duration))
         if start + 120000 >= duration:
             break
+    return persist(folder, key, rows)
+
+
+def persist(folder, key, rows):
     index = {}
     for r in sorted(rows, key=lambda x: x["start_ms"]):
         rid = digest((key + json.dumps(r, sort_keys=True)).encode())[:20]

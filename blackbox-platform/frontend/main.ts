@@ -52,13 +52,31 @@ import { bootstrapApplication } from "@angular/platform-browser";
             <label
               >Provider<select
                 #provider
-                (change)="live.set(provider.value === 'live')"
+                (change)="
+                  live.set(provider.value === 'live');
+                  local.set(provider.value === 'local')
+                "
               >
                 <option value="fixture">Offline fixture</option>
+                <option value="local">Local OCR · Apple Vision</option>
                 <option value="live">GPT-6.3 Astra</option>
               </select></label
             >
-            @if (live()) {
+            @if (local()) {
+              <p>
+                Reads a Meridian recording on this Mac. Fits pricing formulas to
+                a fixed order service. No AI calls.
+              </p>
+              @if (arm() !== "A") {
+                <label
+                  >Walkthrough<input
+                    type="file"
+                    name="video"
+                    required
+                    accept=".mp4,.mov,.webm"
+                /></label>
+              }
+            } @else if (live()) {
               @if (arm() !== "A") {
                 <label
                   >Walkthrough<input
@@ -93,7 +111,9 @@ import { bootstrapApplication } from "@angular/platform-browser";
           {{
             d.meta.provider === "live"
               ? "GPT-6.3 Astra"
-              : "Offline fixture · no AI inference"
+              : d.meta.provider === "local"
+                ? "Local OCR · pricing baseline"
+                : "Offline fixture · no AI inference"
           }}
           / Arm {{ d.meta.arm }}
         </h3>
@@ -281,6 +301,7 @@ class App {
   node = signal<any>(null);
   event = signal<any>(null);
   arm = signal("B");
+  local = signal(false);
   live = signal(false);
   error = signal("");
   busy = signal(false);
@@ -328,6 +349,7 @@ class App {
     this.id = "";
     location.hash = "";
     this.live.set(false);
+    this.local.set(false);
     this.error.set("");
     this.tab.set("Evidence");
     this.log.set([]);
@@ -365,6 +387,7 @@ class App {
     e.preventDefault();
     const f = new FormData(e.target as HTMLFormElement);
     f.set("arm", this.arm());
+    f.set("local", String(this.local()));
     f.set("live", String(this.live()));
     this.post("", f);
   }

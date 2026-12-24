@@ -91,16 +91,20 @@ def create_app():
     def new(
         arm: Literal["A", "B", "C"] = Form(),
         live: bool = Form(False),
+        local: bool = Form(False),
         budget: int = Form(0),
         approved: bool = Form(False),
         video: UploadFile | None = None,
     ):
         if live and (not approved or budget <= 0):
             raise HTTPException(422, "Approve remote processing and enter a budget")
-        if bool(video) != (live and arm != "A"):
-            raise HTTPException(422, "Only live B and C require a video")
+        if (live and local) or bool(video) != ((live or local) and arm != "A"):
+            raise HTTPException(422, "Select a single provider and supply video for B or C")
         try:
             run = Run(arm, live, Limits(cents=budget))
+            if local:
+                run.meta.update(provider="local", model="Vision + arithmetic grid")
+                run.stage("offline")
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from None
         try:

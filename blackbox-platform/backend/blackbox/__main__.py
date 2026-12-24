@@ -7,6 +7,7 @@ p = argparse.ArgumentParser()
 p.add_argument("command", choices=["doctor", "init", "run", "probe"])
 p.add_argument("--arm", choices=list("ABC"), default="B")
 p.add_argument("--live", action="store_true")
+p.add_argument("--local-ocr", action="store_true")
 p.add_argument("--approve-upload", action="store_true")
 p.add_argument("--budget-cents", type=int, default=0)
 p.add_argument("--video", type=Path, action="append", default=[])
@@ -20,13 +21,18 @@ if args.command == "doctor":
     exit()
 if args.command == "probe" and not args.live:
     p.error("Probe requires --live")
-if (args.video or args.command == "probe") and not args.approve_upload:
+if args.live and args.local_ocr:
+    p.error("Choose one provider")
+if args.live and (args.video or args.command == "probe") and not args.approve_upload:
     p.error("Confirm remote upload with --approve-upload")
 run = (
     resume(args.resume)
     if args.resume
     else Run(args.arm, args.live, Limits(cents=args.budget_cents))
 )
+if args.local_ocr and not args.resume:
+    run.meta.update(provider="local", model="Vision + arithmetic grid")
+    run.stage("offline")
 if args.live != (run.meta["provider"] == "live"):
     p.error("Provider changed")
 if args.extended and not args.resume:
@@ -40,7 +46,20 @@ if args.batch and not args.resume:
     run.stage("budget-set")
 print(run.id, flush=True)
 if args.command == "run":
-    pipeline(run, [path.resolve() for path in args.video], args.finish)
+    import shutil
+    from .evidence import media
+
+    sources = sorted(run.path.glob("source-*"))
+    for path in args.video:
+        info = media(path)
+        if info["digest"] in [media(s)["digest"] for s in sources]:
+            continue
+        dest = run.path / f"source-{len(sources)}{path.suffix.lower()}"
+        shutil.copyfile(path, dest)
+        sources.append(dest)
+    if args.live and sources and not args.approve_upload:
+        p.error("Approve existing recordings")
+    pipeline(run, sources, args.finish)
 if args.command == "probe":
     probe(run)
 print(run.meta["state"])
