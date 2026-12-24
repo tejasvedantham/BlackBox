@@ -110,7 +110,22 @@ def pipeline(run, paths, finish=False):
                     }
                 ]
                 save(run.path / "fixture-events.json", rows)
-            spec = infer(run, rows, ask, i)
+            saved = run.path / f"spec-{i}.json"
+            if live and saved.exists() and i <= run.meta.get("revision", -1):
+                # Completed revisions are the exact proposals the operator saw.
+                # Only append new evidence. Never regenerate old questions on resume.
+                spec = Spec.model_validate_json(saved.read_bytes())
+                valid = {row["id"] for row in rows}
+                if any(
+                    set(item.evidence) - valid
+                    for item in [*spec.entities, *spec.rules, *spec.transitions]
+                ):
+                    raise ValueError("Evidence changed since saved revision")
+                run.stage("restored-revision", str(i))
+                if spec.questions:
+                    run.stage("awaiting-evidence")
+            else:
+                spec = infer(run, rows, ask, i)
             if not spec.questions:
                 break
         if (live or local) and spec.questions and not finish:

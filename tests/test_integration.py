@@ -102,3 +102,18 @@ def test_recording_to_frozen_backend(tmp_path, monkeypatch):
     assert removed == ["test-file"] * 2
     assert frozen(tmp_path, run.id)[0] == files
     assert target.is_file() and run.meta["reserved"] == 0
+
+
+def test_live_resume_preserves_proposal(tmp_path, monkeypatch):
+    from blackbox.inference import Spec
+    from blackbox.protocol import save
+
+    monkeypatch.setenv("OPENAI_API_KEY", "synthetic-credential")
+    run = Run("C", True, Limits(cents=2000), tmp_path)
+    proposal = pipeline.Offline("C")(Spec, "")
+    save(run.path / "spec-0.json", proposal.model_dump())
+    run.meta["revision"] = 0
+    run.stage("awaiting-evidence")
+    monkeypatch.setattr(pipeline, "Astra", lambda r: None)
+    monkeypatch.setattr(pipeline, "extract", lambda *_: [])
+    assert pipeline.pipeline(run, [video(tmp_path)]) is None

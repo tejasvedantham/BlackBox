@@ -59,7 +59,7 @@ class Spec(Schema):
 def compare(rows):
     """Narrow arithmetic cross-check, never consult reference code or private cases."""
     findings = {}
-    for tier in {"Gold", "Silver", "Standard"}:
+    for tier in ("Gold", "Silver", "Standard"):
         observed = [
             r
             for r in rows
