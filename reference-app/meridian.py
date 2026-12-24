@@ -91,7 +91,8 @@ def apply(s, op, d):
 
 
 class Store:
-    def __init__(self, path):
+    def __init__(self, path, extended=False):
+        self.extended = extended
         self.path = Path(path)
         self.path.parent.mkdir(exist_ok=True, parents=True)
         with closing(sqlite3.connect(self.path)) as db, db:
@@ -108,7 +109,12 @@ class Store:
             with closing(sqlite3.connect(self.path)) as db, db:
                 db.execute("BEGIN IMMEDIATE")
                 s = json.loads(db.execute("SELECT state FROM ledger WHERE id=1").fetchone()[0])
-                result = apply(s, op, data)
+                if self.extended:
+                    from extended import execute
+
+                    result = execute(s, op, data)
+                else:
+                    result = apply(s, op, data)
                 if op not in ("snapshot", "quote"):
                     db.execute("UPDATE ledger SET state=? WHERE id=1", (json.dumps(s),))
                 return result
@@ -120,7 +126,7 @@ class Store:
 
 def create_app():
     app = FastAPI(title="Meridian")
-    store = Store(os.getenv("MERIDIAN_DB", DEFAULT))
+    store = Store(os.getenv("MERIDIAN_DB", DEFAULT), os.getenv("MERIDIAN_EXTENDED") == "1")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["http://127.0.0.1:4210", "http://127.0.0.1:4200", "http://localhost:4200"],
