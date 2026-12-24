@@ -40,3 +40,24 @@ class Ledger:
             db.execute(
                 "UPDATE holds SET amount=? WHERE batch=? AND token=?", (amount, self.name, token)
             )
+
+
+def summary(root):
+    """Include all reservations, even those left by interrupted or deleted runs."""
+    path = root / "registry.sqlite"
+    used = 0
+    requests = 0
+    if path.exists():
+        with closing(sqlite3.connect(path)) as db:
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='holds'"
+            ).fetchone():
+                requests, used = db.execute(
+                    "SELECT COUNT(*), COALESCE(SUM(amount),0) FROM holds"
+                ).fetchone()
+    return dict(
+        limit_cents=APPLICATION_LIMIT_CENTS,
+        requests=requests,
+        estimated_plus_reserved_cents=used,
+        available_cents=max(0, APPLICATION_LIMIT_CENTS - used),
+    )

@@ -6,7 +6,7 @@ from .pipeline import pipeline, probe, resume
 from .protocol import Limits, Run, doctor
 
 p = argparse.ArgumentParser()
-p.add_argument("command", choices=["doctor", "init", "run", "probe"])
+p.add_argument("command", choices=["doctor", "init", "run", "probe", "budget"])
 p.add_argument("--arm", choices=list("ABC"), default="B")
 p.add_argument("--live", action="store_true")
 p.add_argument("--local-ocr", action="store_true")
@@ -23,6 +23,12 @@ p.add_argument(
 p.add_argument("--extended", action="store_true")
 p.add_argument("--finish", action="store_true")
 args = p.parse_args()
+if args.command == "budget":
+    from .budget import summary
+    from .protocol import WORK
+
+    print(json.dumps(summary(WORK), indent=2))
+    exit()
 if args.command == "doctor":
     print(json.dumps(doctor(), indent=2))
     exit()

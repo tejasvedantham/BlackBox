@@ -64,3 +64,14 @@ def test_total_across_batches(tmp_path):
     y.hold(1988)
     with pytest.raises(ValueError, match="Application-wide"):
         x.hold(1)
+
+
+def test_budget_summary(tmp_path):
+    from blackbox.budget import Ledger, summary
+
+    assert summary(tmp_path)["available_cents"] == 2000
+    ledger = Ledger(tmp_path, "test", 2000)
+    token = ledger.hold(1734)
+    assert summary(tmp_path)["available_cents"] == 266
+    ledger.charge(token, 25)
+    assert summary(tmp_path)["available_cents"] == 1975
