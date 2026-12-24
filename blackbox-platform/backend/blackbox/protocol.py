@@ -99,7 +99,7 @@ class Run:
         self.stage("created")
 
     def stage(self, state, detail=""):
-        if state == "awaiting-evidence":
+        if state in {"awaiting-evidence", "credit-exhausted"}:
             self.meta.setdefault("waiting_since", time.time())
         elif "waiting_since" in self.meta:
             self.meta["idle_seconds"] = (

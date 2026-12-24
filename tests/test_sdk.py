@@ -90,3 +90,29 @@ def test_bounded_frames(tmp_path):
     assert 0 < len(frames) <= 64
     assert frames[0]["image_url"].startswith("data:image/jpeg;base64,")
     assert bound >= 2500 * len(frames)
+
+
+def test_credit_rejection_pauses_run(tmp_path, monkeypatch):
+    import pytest
+    from blackbox import pipeline
+    from blackbox.budget import summary
+    from blackbox.provider import CreditExhausted
+
+    monkeypatch.setenv("OPENAI_API_KEY", "offline-transport")
+    run = Run("A", True, Limits(cents=2000), tmp_path)
+
+    def deny(req):
+        return httpx.Response(
+            429, json={"error": {"code": "credit_balance_exhausted", "message": "No credit"}}
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(deny)) as http:
+        client = OpenAI(
+            api_key="dummy", base_url="http://localhost/v1", max_retries=0, http_client=http
+        )
+        monkeypatch.setattr(pipeline, "Astra", lambda run: Astra(run, client))
+        with pytest.raises(CreditExhausted):
+            pipeline.pipeline(run, [])
+    assert run.meta["state"] == "credit-exhausted"
+    assert run.meta["waiting_since"] and not run.meta["reserved"]
+    assert summary(tmp_path)["available_cents"] == 2000

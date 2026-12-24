@@ -13,6 +13,10 @@ from .protocol import MODEL, digest, save
 from .sampling import sample
 
 
+class CreditExhausted(RuntimeError):
+    """The provider denied inference before processing."""
+
+
 def rates(tokens):
     return (8, 40) if tokens <= 272000 else (16, 60)
 
@@ -136,6 +140,10 @@ class Astra:
                 ledger.charge(token, 0)
                 run.settle(0, reservation)
             run.stage("request-rejected", str(getattr(exc, "param", None))[:80])
+            if getattr(exc, "code", None) == "credit_balance_exhausted":
+                raise CreditExhausted(
+                    "OpenAI credit balance exhausted. Saved progress for resume."
+                ) from None
             raise RuntimeError(
                 f"OpenAI request failed ({type(exc).__name__}, {getattr(exc, 'status_code', None)}, {getattr(exc, 'code', None)})"
             ) from None

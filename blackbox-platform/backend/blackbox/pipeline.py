@@ -5,7 +5,7 @@ from .build import Bundle, fixture, generate
 from .evidence import Events, extract, media
 from .inference import Entity, Question, Rule, Spec, Transition, infer
 from .protocol import WORK, Limits, Run, save
-from .provider import Astra
+from .provider import Astra, CreditExhausted
 
 
 class Offline:
@@ -131,6 +131,9 @@ def pipeline(run, paths, finish=False):
         if (live or local) and spec.questions and not finish:
             return None
         return generate(run, spec, rows, ask)
+    except CreditExhausted:
+        run.stage("credit-exhausted", "credit_balance_exhausted")
+        raise
     except Exception as exc:
         run.stage(
             "cancelled" if isinstance(exc, InterruptedError) else "failed", type(exc).__name__

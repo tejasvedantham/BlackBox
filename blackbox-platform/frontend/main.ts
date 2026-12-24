@@ -163,6 +163,13 @@ import { bootstrapApplication } from "@angular/platform-browser";
             </button>
           }
         </nav>
+        @if (d.meta.state === "credit-exhausted") {
+          <article>
+            <h2>Run paused</h2>
+            <p>OpenAI reported no available API credit. Your progress is saved.
+              Resume once credit is available. The local testing limit still applies.</p>
+          </article>
+        }
         @if (d.meta.state === "awaiting-evidence") {
           <article>
             <h2>Additional evidence requested</h2>
