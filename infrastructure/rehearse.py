@@ -75,14 +75,23 @@ def restore(root=WORK, path=ROOT / "examples/pilot-replay.zip", expected=EXPECTE
     return ids
 
 
+ASTRA = "134140b4fc15999927d7548839c6e31d9bcbbf7f5a455af5c5f821c6fd0d1fdc"
+
+
 if __name__ == "__main__":
+    import argparse
+
     from evaluation.score import evaluate
     from evaluation.seal import seal
 
     seal(WORK / "private" / "pilot-v1.json")
-    ids = restore()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--astra", action="store_true")
+    astra = parser.parse_args().astra
+    path = ROOT / "examples" / ("astra-pilot.zip" if astra else "pilot-replay.zip")
+    ids = restore(path=path, expected=ASTRA if astra else EXPECTED)
     report = evaluate(ids)
-    with zipfile.ZipFile(ROOT / "examples/pilot-replay.zip") as archive:
+    with zipfile.ZipFile(path) as archive:
         counts = json.loads(archive.read("summary.json"))["arms"]
     for k, v in report["arms"].items():
         if v["passed"] != counts[k]["passed"]:

@@ -18,7 +18,7 @@ case "${1:-}" in
     uv run --frozen playwright install chromium --only-shell
     docker build -t blackbox-runtime:1 infrastructure
     npm run build ;;
-  replay) exec uv run --frozen python infrastructure/rehearse.py ;;
+  replay) shift; exec uv run --frozen python infrastructure/rehearse.py "$@" ;;
   demo) shift; exec uv run --frozen python infrastructure/launch.py "$@" ;;
   capture) shift; npm run build; exec uv run --frozen python infrastructure/capture.py "$@" ;;
   npm) shift; exec npm "$@" ;;

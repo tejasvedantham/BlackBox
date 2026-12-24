@@ -2,7 +2,7 @@
 
 BlackBox investigates how much backend behavior can be recovered from a screen recording. Meridian is a synthetic wholesale order desk. BlackBox records what changed on screen, proposes rules, asks for more examples, then runs a candidate service against withheld transactions.
 
-**Current mode is offline.** The included example uses Apple Vision text recognition, a finite search over pricing formulas and a prewritten order service. Its measurements apply to that baseline. Hosted GPT-6.3 Astra inference remains unverified.
+**The live Astra pilot passed its target.** A brief alone scored 12/40, a five-minute silent recording scored 34/40, and two extra recordings raised that to 37/40. All three backends were generated independently. The video arms shared the initial observations. This is one synthetic pilot. The separate 150-case live experiment stopped when API credits ran out.
 
 ## Try the frozen experiment
 
@@ -11,13 +11,19 @@ The development laptop uses Python 3.12 via uv, Node 24 with npm and Docker Desk
 ```sh
 ./bb setup
 ./bb doctor
-./bb replay
-./bb demo --fresh --candidate c9a110ce487c42238bfaf3f105a8214d
+./bb replay --astra
+./bb demo --fresh --candidate 8252c8385a4d4ee094d00a689627f1f0
 ```
 
-Open [BlackBox](http://127.0.0.1:4300/#c9a110ce487c42238bfaf3f105a8214d), [Meridian](http://127.0.0.1:4210) and [the candidate](http://127.0.0.1:4400). Stop with Ctrl-C in the launch terminal. The reference UI uses 4210 to avoid another app on 4200.
+Open [BlackBox](http://127.0.0.1:4300/#8252c8385a4d4ee094d00a689627f1f0), [Meridian](http://127.0.0.1:4210) and [the candidate](http://127.0.0.1:4400). Stop with Ctrl-C in the launch terminal. The reference UI uses 4210 to avoid another app on 4200.
 
 The replay verifies the packaged exports and scores each isolated backend again from scratch. A clean checkout displays saved event text and times. The laptop that captured the recordings can also seek through video. No API credential is needed for replay.
+
+Look at rule R011 in the final specification. The system first assumed a discount applied at $1,000. A quote at exactly $1,000 refuted that. At $1,000.01 the discount jumped from $100 to $127. The new rule R042 uses a strict cutoff. Three exception cases remain unresolved.
+
+## Separate OCR baseline
+
+Use `./bb replay` without the flag for the earlier Apple Vision experiment. This combines a fixed order service and a search over candidate pricing formulas.
 
 | Offline pilot input | Matched | What changed |
 |---|---:|---|
